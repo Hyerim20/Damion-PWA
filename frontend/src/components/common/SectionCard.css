@@ -1,0 +1,21 @@
+.section-card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.section-card__header {
+  min-height: 58px;
+  padding: 18px 20px 10px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+}
+.section-card__header h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+.section-card__header p { margin: 5px 0 0; color: var(--text-500); font-size: 12px; }
+.section-card__body { padding: 0 20px 20px; }
+@media (max-width: 720px) {
+  .section-card__header { padding: 16px 16px 8px; }
+  .section-card__body { padding: 0 16px 16px; }
+  .section-card__header h2 { font-size: 16px; }
+}

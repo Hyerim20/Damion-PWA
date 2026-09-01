@@ -1,0 +1,27 @@
+:root {
+  --navy-950: #02142f;
+  --navy-900: #031c43;
+  --navy-850: #062756;
+  --blue-700: #0e4fb8;
+  --blue-600: #1769e0;
+  --blue-500: #2e7df0;
+  --blue-100: #eaf3ff;
+  --cyan-500: #1ec8c1;
+  --green-600: #16a36a;
+  --green-100: #e8f8f1;
+  --red-500: #ef4444;
+  --orange-500: #f59e0b;
+  --text-900: #101828;
+  --text-700: #344054;
+  --text-500: #667085;
+  --line: #e5eaf1;
+  --page: #f5f7fb;
+  --card: #ffffff;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --shadow-card: 0 10px 30px rgba(16, 40, 80, .08);
+  --shadow-hover: 0 18px 38px rgba(16, 64, 140, .16);
+  --container: 1500px;
+  --header-height: 72px;
+}

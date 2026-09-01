@@ -1,0 +1,7 @@
+.section-action {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: var(--blue-600); font-weight: 750; font-size: 13px;
+  white-space: nowrap;
+}
+.section-action:hover { color: var(--blue-700); }
+.section-action--compact { font-size: 12px; }

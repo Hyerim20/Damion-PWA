@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Backend / Gradle
+backend/.gradle/
+backend/build/
+backend/out/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Local Spring configuration containing secrets
+application-secret.yml
+application-local-secret.yml
+
+# Logs
+*.log
+logs/
+
+# Temporary
+*.tmp
+*.temp

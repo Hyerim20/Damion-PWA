@@ -1,0 +1,6 @@
+.quick-links { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.quick-link { min-height:128px; padding:15px 10px 9px; text-align:center; border-radius:14px; transition:transform .18s ease, box-shadow .18s ease, background .18s ease; }
+.quick-link:hover { transform:translateY(-5px); box-shadow:var(--shadow-hover); background:#fbfdff; }
+.quick-link__icon { width:54px; height:54px; margin:0 auto 8px; border-radius:15px; display:grid; place-items:center; color:var(--blue-600); background:linear-gradient(145deg,#e9f3ff,#fff); box-shadow:0 7px 15px rgba(36,112,220,.15); }
+.quick-link strong { display:block; font-size:13px; }.quick-link p { font-size:10px; line-height:1.5; color:var(--text-500); margin:5px auto 0; max-width:120px; }
+@media(max-width:720px){ .quick-links{grid-template-columns:repeat(4,1fr);gap:2px}.quick-link{min-height:105px;padding:10px 2px}.quick-link__icon{width:45px;height:45px}.quick-link__icon svg{width:23px}.quick-link strong{font-size:10px}.quick-link p{display:none} }
