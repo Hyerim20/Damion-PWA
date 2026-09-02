@@ -1,0 +1,6 @@
+import UserPageShell from '../../components/user/UserPageShell'
+import PageTitle from '../../components/common/PageTitle'
+import StatusBadge from '../../components/common/StatusBadge'
+import { demoUser } from '../../data/demoData'
+import './UserPages.css'
+export default function ProfileEditPage(){return <UserPageShell compact><PageTitle title="개인정보 수정" backTo="/mypage"/><section className="content-card"><div className="content-card__body" style={{paddingTop:24}}><div className="form-grid"><div className="form-field"><label>이름</label><input defaultValue={demoUser.name}/></div><div className="form-field"><label>학번</label><input defaultValue={demoUser.studentId} disabled/></div><div className="form-field form-field--full"><label>학교 이메일</label><input defaultValue={demoUser.email} disabled/><span className="helper-text"><StatusBadge tone="blue">인증완료</StatusBadge></span></div><div className="form-field"><label>전화번호</label><input defaultValue={demoUser.phone}/></div><div className="form-field"><label>학과</label><input defaultValue={demoUser.major}/></div></div><div style={{display:'flex',justifyContent:'flex-end',marginTop:20}}><button className="primary-btn">변경사항 저장</button></div></div></section></UserPageShell>}

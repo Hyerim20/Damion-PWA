@@ -1,0 +1,5 @@
+import { useParams } from 'react-router-dom'
+import AdminShell from '../../components/admin/AdminShell'
+import { surveys } from '../../data/demoData'
+import './AdminPages.css'
+export default function AdminSurveyResultsPage(){const{id}=useParams();const s=surveys.find(x=>x.id===Number(id))??surveys[0];const data=[42,29,18,11];return <AdminShell title="설문 결과"><div className="admin-grid-3"><div className="admin-section-card admin-kpi"><span>설문</span><strong style={{fontSize:16}}>{s.title}</strong></div><div className="admin-section-card admin-kpi"><span>총 응답</span><strong>{s.responses}명</strong></div><div className="admin-section-card admin-kpi"><span>상태</span><strong style={{fontSize:16}}>진행 중</strong></div></div><section className="admin-section-card" style={{marginTop:10}}><div className="admin-section-card__head"><h2>응답 결과</h2><a>CSV 다운로드 →</a></div><div className="admin-section-card__body"><div className="survey-result-bars">{['가평','춘천','양평','대성리'].map((x,i)=><div key={x}><span>{x}</span><div><i style={{width:`${data[i]}%`}}/></div><b>{data[i]}%</b></div>)}</div></div></section></AdminShell>}
