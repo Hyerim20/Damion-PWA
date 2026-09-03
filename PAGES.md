@@ -1,0 +1,51 @@
+# Damoim Page Map
+
+## 사용자
+- `/` 홈
+- `/events` 이벤트 목록
+- `/events/:id` 이벤트 상세
+- `/events/:id/apply` 신청 확인
+- `/events/:id/payment` 결제
+- `/events/:id/payment/result` 결제 결과
+- `/events/:id/refund/:step` 취소/환불 3단계
+- `/calendar` 전체 일정 캘린더
+- `/notices` 공지 목록
+- `/notices/:id` 공지 상세
+- `/spending` 투명한 사용 내역
+- `/surveys` 설문 목록
+- `/surveys/:id` 설문 참여
+- `/surveys/:id/complete` 설문 완료
+- `/chatbot` AI 챗봇
+- `/inquiries/:id/chat` 학생회 상담 채팅
+- `/notifications` 전체 알림
+- `/login`, `/signup`, `/verify-email`, `/forgot-password`
+- `/mypage`
+- `/mypage/applications`
+- `/mypage/cancellations`
+- `/mypage/favorites`
+- `/mypage/chat-history`
+- `/mypage/profile`
+- `/mypage/notifications`
+- `/mypage/settings`
+
+## 관리자
+- `/admin` 대시보드
+- `/admin/events`
+- `/admin/events/new`
+- `/admin/events/:id`
+- `/admin/events/:id/edit`
+- `/admin/calendar`
+- `/admin/members`
+- `/admin/notices`
+- `/admin/notices/new`
+- `/admin/notices/:id/edit`
+- `/admin/surveys`
+- `/admin/surveys/new`
+- `/admin/surveys/:id/edit`
+- `/admin/surveys/:id/results`
+- `/admin/inquiries`
+- `/admin/refunds`
+- `/admin/spending`
+- `/admin/notifications`
+- `/admin/activity`
+- `/admin/settings`

@@ -1,0 +1,40 @@
+import { Link } from 'react-router-dom'
+import AdminShell from '../../components/admin/AdminShell'
+import StatusBadge from '../../components/common/StatusBadge'
+import { useAppState } from '../../state/AppStateContext'
+import './AdminPages.css'
+
+const fmtMoney=n=>`${Number(n||0).toLocaleString('ko-KR')}원`
+const typeTone=t=>t==='EVENT'?'blue':t==='SURVEY'?'orange':t==='PAYMENT'?'green':'gray'
+function LineChart({data}){if(!data?.length)return <div style={{padding:'44px 12px',textAlign:'center',color:'#8b96a5'}}>수납 추이 데이터가 없습니다.</div>;const w=620,h=190,p=20;const vals=data.map(x=>x.amount);const min=Math.min(...vals)*.96,max=Math.max(...vals)*1.02;const pts=data.map((d,i)=>{const x=p+(i*(w-p*2)/Math.max(1,data.length-1));const y=h-p-((d.amount-min)/(max-min||1))*(h-p*2);return{x,y,...d}});return <div className="admin-line-chart"><svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="수납 추이 선 그래프"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1769e0" stopOpacity=".2"/><stop offset="1" stopColor="#1769e0" stopOpacity="0"/></linearGradient></defs>{[0,1,2,3].map(i=><line key={i} x1={p} x2={w-p} y1={p+i*(h-p*2)/3} y2={p+i*(h-p*2)/3} className="chart-grid-line"/>)}<path d={`M ${pts.map(x=>`${x.x},${x.y}`).join(' L ')} L ${pts.at(-1).x},${h-p} L ${pts[0].x},${h-p} Z`} fill="url(#area)"/><polyline points={pts.map(x=>`${x.x},${x.y}`).join(' ')} fill="none" stroke="#1769e0" strokeWidth="4" strokeLinejoin="round" strokeLinecap="round"/>{pts.map(x=><g key={x.label}><circle cx={x.x} cy={x.y} r="5" fill="#fff" stroke="#1769e0" strokeWidth="3"/><text x={x.x} y={h-3} textAnchor="middle" className="chart-axis-text">{x.label}</text></g>)}</svg></div>}
+function Donut({paid,unpaid}){const total=paid+unpaid;const pct=total?paid/total*100:0;return <div className="admin-donut-wrap"><div className="admin-donut" style={{'--pct':`${pct}%`}}><div><strong>{pct.toFixed(1)}%</strong><span>납부율</span></div></div><div className="admin-donut-legend"><span><i className="paid"/>납부자 <b>{paid.toLocaleString()}명</b></span><span><i className="unpaid"/>미납부자 <b>{unpaid.toLocaleString()}명</b></span></div></div>}
+
+export default function AdminDashboardPage(){
+  const{adminStats,feeTrend,calendarItems,conversations,inquiries,notices,events,auditLog}=useAppState()
+  const human=conversations.filter(c=>c.type==='HUMAN')
+  const recentInquiries=[...human.map(c=>({id:c.id,title:c.title,status:c.status,time:c.updatedAt,to:'/admin/inquiries'})),...inquiries.map(q=>({id:q.id,title:q.title,status:q.status,time:q.updatedAt??q.time,to:'/admin/inquiries'}))].slice(0,5)
+  const upcoming=[...calendarItems].filter(x=>new Date(x.startsAt)>=new Date(Date.now()-86400000)).sort((a,b)=>new Date(a.startsAt)-new Date(b.startsAt)).slice(0,5)
+  const capacityEvents=events.filter(e=>e.capacity).map(e=>({...e,rate:Math.min(100,Math.round((e.appliedCount/e.capacity)*100))})).sort((a,b)=>b.rate-a.rate).slice(0,4)
+  return <AdminShell title="대시보드">
+    <div className="admin-grid-4 admin-dashboard-kpis">
+      <div className="admin-section-card admin-kpi"><span>진행 중 이벤트</span><strong>{adminStats.ongoingEvents}개</strong><small className="kpi-delta">이번주 +1</small><Link to="/admin/events">이벤트 관리 →</Link></div>
+      <div className="admin-section-card admin-kpi"><span>총 신청자</span><strong>{adminStats.totalApplicants.toLocaleString()}명</strong><small className="kpi-delta">이번주 +{adminStats.weeklyApplicants}명</small><Link to="/admin/events">신청자 현황 →</Link></div>
+      <div className="admin-section-card admin-kpi"><span>납부율</span><strong>{adminStats.paymentRate}%</strong><small className="kpi-delta">이번주 +{adminStats.weeklyPaid}명 인증</small><Link to="/admin/members">상세 통계 →</Link></div>
+      <div className="admin-section-card admin-kpi"><span>미납부자 수</span><strong className="red-highlight">{adminStats.unpaidCount.toLocaleString()}명</strong><small className="kpi-muted">전체 {adminStats.paidCount+adminStats.unpaidCount}명 기준</small><Link to="/admin/members">미납부자 명단 →</Link></div>
+    </div>
+    <div className="admin-dashboard-main admin-dashboard-main--analytics">
+      <section className="admin-section-card"><div className="admin-section-card__head"><div><h2>납부 현황 / 수납 추이</h2><span className="section-subtitle">최근 6일 · 누적 수납액</span></div><Link to="/admin/members">상세 보기 →</Link></div><div className="admin-section-card__body"><LineChart data={feeTrend}/><div className="chart-summary"><span>현재 누적 수납 <b>{fmtMoney(adminStats.monthlyRevenue)}</b></span><span>이번주 납부 인증 <b>+{adminStats.weeklyPaid}명</b></span></div></div></section>
+      <section className="admin-section-card"><div className="admin-section-card__head"><h2>납부자 vs 미납부자</h2><Link to="/admin/members">명단 보기 →</Link></div><div className="admin-section-card__body"><Donut paid={adminStats.paidCount} unpaid={adminStats.unpaidCount}/></div></section>
+      <section className="admin-section-card"><div className="admin-section-card__head"><h2>주요 일정</h2><Link to="/admin/calendar">전체 일정 보기 →</Link></div><div className="admin-section-card__body">{upcoming.map(i=><Link className="admin-mini-row admin-mini-row--link" key={i.id} to="/admin/calendar"><StatusBadge tone={typeTone(i.type)}>{i.type==='EVENT'?'행사':i.type==='SURVEY'?'설문':i.type==='PAYMENT'?'회비':'일정'}</StatusBadge><strong>{i.title}</strong><span>{new Date(i.startsAt).toLocaleDateString('ko-KR',{month:'2-digit',day:'2-digit'})}</span></Link>)}</div></section>
+    </div>
+    <div className="admin-grid-3 admin-dashboard-lower">
+      <section className="admin-section-card"><div className="admin-section-card__head"><div><h3>최근 상담 요청</h3><span className="section-subtitle">이번주 +{adminStats.weeklyInquiries}건</span></div><Link to="/admin/inquiries">전체 보기 →</Link></div><div className="admin-section-card__body">{recentInquiries.map(q=><Link className="admin-mini-row admin-mini-row--link" to={q.to} key={q.id}><StatusBadge tone={q.status==='WAITING'?'orange':q.status==='CLOSED'?'green':'blue'}>{q.status==='WAITING'?'답변 대기':q.status==='CLOSED'?'완료':'진행 중'}</StatusBadge><strong>{q.title}</strong><span>{q.time}</span></Link>)}</div></section>
+      <section className="admin-section-card"><div className="admin-section-card__head"><h3>최근 공지사항</h3><Link to="/admin/notices">전체 보기 →</Link></div><div className="admin-section-card__body">{notices.slice(0,4).map(n=><Link className="admin-mini-row admin-mini-row--link" to={`/notices/${n.id}`} key={n.id}><StatusBadge tone="blue">{n.category||'공지'}</StatusBadge><strong>{n.title}</strong><span>{new Date(n.publishedAt).toLocaleDateString('ko-KR',{month:'2-digit',day:'2-digit'})}</span></Link>)}</div></section>
+      <section className="admin-section-card"><div className="admin-section-card__head"><h3>정원 사용률</h3><Link to="/admin/events">전체 보기 →</Link></div><div className="admin-section-card__body">{capacityEvents.map(e=><div className="capacity-row" key={e.id}><div><strong>{e.title}</strong><span>{e.appliedCount}/{e.capacity}명</span></div><div><i style={{width:`${e.rate}%`}}/></div><b>{e.rate}%</b></div>)}</div></section>
+    </div>
+    <div className="admin-grid-2 admin-dashboard-lower">
+      <section className="admin-section-card"><div className="admin-section-card__head"><h3>최근 운영 변경</h3><Link to="/admin/activity">전체 보기 →</Link></div><div className="admin-section-card__body">{auditLog.slice(0,5).map(log=><Link className="admin-audit-row" key={log.id} to={log.to}><span>{log.time}</span><strong>{log.action}</strong><small>{log.actor}</small></Link>)}</div></section>
+      <section className="admin-section-card"><div className="admin-section-card__head"><h3>관리자 체크 포인트</h3><Link to="/admin/events">관리 시작 →</Link></div><div className="admin-section-card__body"><div className="ops-check"><div><b>{events.filter(e=>e.capacity&&e.appliedCount/e.capacity>=.8).length}</b><span>정원 80% 이상 이벤트</span></div><div><b>{recentInquiries.filter(q=>q.status==='WAITING').length}</b><span>답변 대기 상담</span></div><div><b>{adminStats.unpaidCount}</b><span>미납부 확인 필요</span></div></div></div></section>
+    </div>
+  </AdminShell>
+}

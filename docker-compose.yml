@@ -1,0 +1,31 @@
+name: damoim
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: damoim
+      MYSQL_USER: damoim
+      MYSQL_PASSWORD: damoim1234
+      MYSQL_ROOT_PASSWORD: root1234
+      TZ: Asia/Seoul
+    ports:
+      - "3307:3306"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - damoim_mysql:/var/lib/mysql
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - damoim_redis:/data
+
+volumes:
+  damoim_mysql:
+    name: damoim_mysql_data
+  damoim_redis:
+    name: damoim_redis_data
