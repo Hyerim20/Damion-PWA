@@ -19,10 +19,12 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepository userRepository;
+    private final org.springframework.data.redis.core.StringRedisTemplate redis;
 
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserRepository userRepository, org.springframework.data.redis.core.StringRedisTemplate redis) {
         this.jwtTokenProvider = jwtTokenProvider;
         this.userRepository = userRepository;
+        this.redis = redis;
     }
 
     @Override
@@ -32,7 +34,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             try {
-                Long userId = jwtTokenProvider.getUserId(token);
+                var claims = jwtTokenProvider.parse(token);
+                String sid = claims.get("sid", String.class);
+                if (!"access".equals(claims.get("type")) || sid == null || !Boolean.TRUE.equals(redis.hasKey("auth:session:"+sid)))
+                    throw new IllegalArgumentException("Expired session");
+                Long userId = Long.valueOf(claims.getSubject());
                 User user = userRepository.findById(userId).orElse(null);
                 if (user != null) {
                     var auth = new UsernamePasswordAuthenticationToken(

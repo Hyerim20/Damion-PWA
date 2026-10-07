@@ -2,8 +2,10 @@ import { Client } from '@stomp/stompjs'
 import { API_BASE, tokenStore, refreshAccessToken, accessTokenNeedsRefresh } from './http'
 
 function wsUrl(){
-  const base=API_BASE.replace(/\/api\/?$/,'')
-  return base.replace(/^http:/,'ws:').replace(/^https:/,'wss:')+'/ws'
+  const url = new URL(API_BASE, window.location.origin)
+  url.pathname = url.pathname.replace(/\/api\/?$/, '') + '/ws'
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  return url.toString()
 }
 export function connectChatSocket({conversationId,onMessage,onAdminActivity,onConnect,onDisconnect,onError}){
   const client=new Client({

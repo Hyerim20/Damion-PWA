@@ -32,7 +32,7 @@ public class Event {
     private boolean requireFeePaid;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20)")
     private EventStatus status;
 
     @Column(length = 40)
@@ -61,12 +61,16 @@ public class Event {
         this.status = status;
         this.badgeLabel = badgeLabel;
         this.imageUrl = imageUrl;
+        refreshLifecycle(LocalDateTime.now());
     }
 
 
     public void update(String title, String summary, String location, LocalDateTime startAt, LocalDateTime endAt,
                        LocalDateTime applyStartAt, LocalDateTime applyEndAt, Integer paidPrice, Integer unpaidPrice,
                        Integer capacity, boolean requireFeePaid, EventStatus status, String badgeLabel, String imageUrl) {
+        LocalDateTime now = LocalDateTime.now();
+        boolean wasClosedByExpiredSchedule = this.status == EventStatus.CLOSED
+            && this.applyEndAt != null && now.isAfter(this.applyEndAt);
         this.title = title;
         this.summary = summary;
         this.location = location;
@@ -78,9 +82,22 @@ public class Event {
         this.unpaidPrice = unpaidPrice;
         this.capacity = capacity;
         this.requireFeePaid = requireFeePaid;
-        this.status = status;
+        this.status = wasClosedByExpiredSchedule && status == EventStatus.CLOSED
+            ? EventStatus.OPEN : status;
         this.badgeLabel = badgeLabel;
         this.imageUrl = imageUrl;
+        refreshLifecycle(now);
+    }
+
+    public boolean refreshLifecycle(LocalDateTime now) {
+        if (status != EventStatus.OPEN && status != EventStatus.SCHEDULED) return false;
+        EventStatus next;
+        if (applyEndAt != null && now.isAfter(applyEndAt)) next = EventStatus.CLOSED;
+        else if (applyStartAt != null && now.isBefore(applyStartAt)) next = EventStatus.SCHEDULED;
+        else next = EventStatus.OPEN;
+        if (next == status) return false;
+        status = next;
+        return true;
     }
 
     public Long getId() { return id; }

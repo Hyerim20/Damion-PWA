@@ -1,0 +1,63 @@
+package com.damoim.auth.kakao;
+import com.damoim.auth.service.AuthService;
+import com.damoim.user.repository.UserRepository;
+import com.damoim.user.entity.*;
+import com.damoim.global.api.ApiResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.http.ResponseCookie;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.net.*;
+import java.net.http.*;
+import java.time.Duration;
+import java.util.*;
+
+@RestController @RequestMapping("/api/auth")
+public class KakaoController {
+ private final String clientId,secret,base;private final boolean demoAccounts;
+ private final StringRedisTemplate redis;private final UserRepository users;private final AuthService auth;private final TransactionTemplate tx;private final ObjectMapper mapper;
+ private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+ public KakaoController(@Value("${damoim.kakao.client-id:}")String clientId,@Value("${damoim.kakao.client-secret:}")String secret,@Value("${damoim.public-base-url:http://localhost:8090}")String base,@Value("${damoim.demo-accounts:true}")boolean demoAccounts,StringRedisTemplate redis,UserRepository users,AuthService auth,TransactionTemplate tx,ObjectMapper mapper){this.clientId=clientId;this.secret=secret;this.base=base;this.demoAccounts=demoAccounts;this.redis=redis;this.users=users;this.auth=auth;this.tx=tx;this.mapper=mapper;}
+ private boolean enabled(){return !clientId.isBlank()&&!secret.isBlank();}
+ private String enc(String s){return URLEncoder.encode(s,java.nio.charset.StandardCharsets.UTF_8);}
+ private String cookie(HttpServletRequest request){if(request.getCookies()!=null)for(var c:request.getCookies())if(c.getName().equals("damoim-oauth"))return c.getValue();return "";}
+ @GetMapping("/providers") public Object providers(){return ApiResponse.ok(Map.of("kakao",enabled(),"demoAccounts",demoAccounts));}
+ @GetMapping("/kakao/start") public void start(HttpServletResponse response)throws Exception{
+  if(!enabled())throw new IllegalStateException("카카오 키 설정이 필요합니다.");
+  String state=UUID.randomUUID().toString(),binding=UUID.randomUUID().toString();
+  redis.opsForValue().set("oauth:state:"+state,binding,Duration.ofMinutes(5));
+  response.addHeader("Set-Cookie",ResponseCookie.from("damoim-oauth",binding).path("/api/auth/kakao").httpOnly(true).secure(base.startsWith("https:")).sameSite("Lax").maxAge(300).build().toString());
+  response.sendRedirect("https://kauth.kakao.com/oauth/authorize?response_type=code&client_id="+enc(clientId)+"&redirect_uri="+enc(base+"/api/auth/kakao/callback")+"&state="+enc(state));
+ }
+ @GetMapping("/kakao/callback") public void callback(@RequestParam(required=false)String code,@RequestParam(required=false)String state,HttpServletRequest request,HttpServletResponse response)throws Exception{
+  String binding=state==null?null:redis.opsForValue().getAndDelete("oauth:state:"+state);
+  if(binding==null||!binding.equals(cookie(request))||code==null){response.sendRedirect(base+"/login?oauthError=1");return;}
+  try{
+   String body="grant_type=authorization_code&client_id="+enc(clientId)+"&client_secret="+enc(secret)+"&redirect_uri="+enc(base+"/api/auth/kakao/callback")+"&code="+enc(code);
+   var tokenResponse=client.send(HttpRequest.newBuilder(URI.create("https://kauth.kakao.com/oauth/token")).timeout(Duration.ofSeconds(10)).header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+   if(tokenResponse.statusCode()!=200)throw new IllegalStateException("카카오 인증 실패");
+   String token=mapper.readTree(tokenResponse.body()).path("access_token").asText();
+   var userResponse=client.send(HttpRequest.newBuilder(URI.create("https://kapi.kakao.com/v2/user/me")).timeout(Duration.ofSeconds(10)).header("Authorization","Bearer "+token).GET().build(),HttpResponse.BodyHandlers.ofString());
+   if(userResponse.statusCode()!=200)throw new IllegalStateException("카카오 사용자 조회 실패");
+   var profile=mapper.readTree(userResponse.body());String socialId=profile.path("id").asText();
+   if(!socialId.matches("[0-9]+"))throw new IllegalStateException("카카오 식별자 오류");
+   Long uid=tx.execute(t->{
+    var existing=users.findBySocialTypeAndSocialId(SocialType.KAKAO,socialId);if(existing.isPresent())return existing.get().getId();
+    User u=new User("kakao-"+socialId+"@social.invalid",null,"카카오 사용자","kakao:"+socialId,"","","",UserRole.STUDENT,false,false);
+    u.linkKakao(socialId);return users.save(u).getId();
+   });
+   String ticket=UUID.randomUUID().toString();redis.opsForValue().set("oauth:ticket:"+ticket,uid+":"+binding,Duration.ofSeconds(60));
+   response.sendRedirect(base+"/auth/kakao/callback#ticket="+ticket);
+  }catch(Exception e){response.sendRedirect(base+"/login?oauthError=1");}
+ }
+ public record Exchange(String ticket){}
+ @PostMapping("/kakao/exchange") public Object exchange(@RequestBody Exchange body,HttpServletRequest request,HttpServletResponse response){
+  String saved=redis.opsForValue().getAndDelete("oauth:ticket:"+body.ticket());if(saved==null||!saved.endsWith(":"+cookie(request)))throw new IllegalArgumentException("로그인 요청이 만료되었습니다.");
+  Long uid=Long.valueOf(saved.substring(0,saved.indexOf(':')));
+  response.addHeader("Set-Cookie",ResponseCookie.from("damoim-oauth","").path("/api/auth/kakao").httpOnly(true).sameSite("Lax").maxAge(0).build().toString());
+  return ApiResponse.ok(auth.issue(users.findById(uid).orElseThrow()));
+ }
+}

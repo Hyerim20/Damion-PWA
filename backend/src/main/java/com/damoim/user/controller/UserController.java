@@ -21,4 +21,5 @@ public class UserController {
     public ApiResponse<UserResponse> update(@Valid @RequestBody ProfileUpdateRequest request) {
         return ApiResponse.ok(userService.updateProfile(request));
     }
+
 }

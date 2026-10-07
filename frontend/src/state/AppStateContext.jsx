@@ -15,43 +15,59 @@ import { openNotificationStream } from '../api/notificationStream'
 import { connectChatSocket } from '../api/chatSocket'
 import { openPublicSyncStream } from '../api/publicSync'
 import { openAdminSyncStream } from '../api/adminSync'
+import { loadBotHistory, saveBotHistory } from '../utils/botHistory'
+import { normalizeEvent } from '../utils/eventViewModel'
 
-const STORAGE_KEY='damoim.ui-state.v5'
+const STORAGE_KEY='damoim.ui-state.v6'
+const LEGACY_STORAGE_KEY='damoim.ui-state.v5'
 const AppStateContext=createContext(null)
 const nextId=()=>Date.now()+Math.floor(Math.random()*10000)
 const nowLabel=()=>new Date().toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})
 const clone=v=>JSON.parse(JSON.stringify(v))
 
-const seedConversations=[
-  {id:'bot-1',type:'BOT',title:'MT 신청 및 환불 문의',updatedAt:'오늘 14:32',preview:'MT 신청 취소 시 환불 금액이 궁금해요.',messages:[{id:1,role:'assistant',text:'안녕하세요. 다모임 AI 챗봇입니다. 이벤트 신청, 회비, 일정, 취소·환불에 대해 물어보세요.',createdAt:'오늘 14:29'}]},
-]
+const freshBotState=()=>{
+  const id=`bot-${nextId()}`
+  return{activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',text:'안녕하세요. 다모임 AI 챗봇입니다. 무엇을 도와드릴까요?',createdAt:nowLabel()}]}]}
+}
+const initialBotState=freshBotState()
 const initialState={
   session:{loggedIn:false,user:clone(demoUser)},authLoading:true,serverError:'',
   events:clone(seedEvents),adminEvents:clone(seedEvents),notices:clone(seedNotices),surveys:clone(seedSurveys),calendarItems:clone(seedCalendarItems),spending:clone(seedSpending),adminMembers:clone(seedMembers),
   inquiries:[],favoriteIds:[],applications:[],cancellations:[],adminParticipations:[],adminCancellations:[],notifications:[],adminNotifications:[],
-  conversations:clone(seedConversations),activeBotConversationId:'bot-1',
+  conversations:initialBotState.conversations,activeBotConversationId:initialBotState.activeBotConversationId,
   metrics:{totalApplicants:0,paidCount:0,unpaidCount:0,weeklyApplicants:0,weeklyPaid:0,weeklyInquiries:0,monthlyRevenue:0},
   feeTrend:[],adminProfile:{name:'관리자',email:'admin@seoultech.ac.kr',notificationMode:'ALL'},
   auditLog:[{id:'log-1',time:'오늘',actor:'SYSTEM',action:'서버 연동 1단계가 활성화되었습니다.',to:'/admin'}],
 }
-function loadInitial(){try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return initialState;const saved=JSON.parse(raw);return {...initialState,conversations:saved.conversations??initialState.conversations,activeBotConversationId:saved.activeBotConversationId??'bot-1',adminProfile:saved.adminProfile??initialState.adminProfile,auditLog:saved.auditLog??initialState.auditLog}}catch{return initialState}}
+function loadInitial(){try{const raw=localStorage.getItem(STORAGE_KEY)??localStorage.getItem(LEGACY_STORAGE_KEY);const saved=raw?JSON.parse(raw):{};localStorage.removeItem(LEGACY_STORAGE_KEY);return {...initialState,...freshBotState(),adminProfile:saved.adminProfile??initialState.adminProfile,auditLog:saved.auditLog??initialState.auditLog}}catch{return {...initialState,...freshBotState()}}}
 function displayTime(iso){if(!iso)return '방금 전';const d=new Date(iso);return d.toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
 function mapNotification(n){return {...n,time:displayTime(n.createdAt),server:true}}
-function mapParticipation(p){return {id:p.id,eventId:p.eventId,title:p.title,status:p.status,appliedAt:p.appliedAt,cancelledAt:p.cancelledAt,amount:p.amount,refundAmount:p.refundAmount??0,imageUrl:p.imageUrl}}
+function mapAdminNotification(n){return {...n,time:displayTime(n.createdAt),server:true}}
+function mapParticipation(p){return {id:p.id,eventId:p.eventId,title:p.title,status:p.status,appliedAt:p.appliedAt,cancelledAt:p.cancelledAt,amount:p.amount,refundAmount:p.refundAmount??0,imageUrl:p.imageUrl,waitingPosition:p.waitingPosition,paymentDeadline:p.paymentDeadline,reapplyAllowed:Boolean(p.reapplyAllowed)}}
 function botAnswer(q){const text=q.toLowerCase();if(text.includes('환불')||text.includes('취소'))return{resolved:true,text:'현재 신청 상태와 이벤트 환불 Rule을 기준으로 예상 환불액을 확인할 수 있습니다. 마이페이지 → 신청내역 → 신청 취소에서 예상 환불금을 먼저 확인해 주세요.'};if(text.includes('회비')||text.includes('납부'))return{resolved:true,text:'현재 회원님의 회비 상태는 마이페이지 이름 옆 배지에서 확인할 수 있습니다. 관리자 CSV의 납부 컬럼이 y이면 납부자, n이면 미납부자로 반영됩니다.'};if(text.includes('일정')||text.includes('언제')||text.includes('캘린더'))return{resolved:true,text:'캘린더에서 날짜를 선택하면 해당 날짜의 이벤트·설문·회비 일정을 확인할 수 있습니다.'};if(text.includes('신청'))return{resolved:true,text:'이벤트 상세에서 신청하기를 누르면 회원가입 정보를 사용합니다. 별도 신청서는 작성하지 않습니다.'};return{resolved:false,text:'제가 가진 Rule과 일정 정보만으로는 이 질문을 정확하게 해결하기 어렵습니다. 학생회 상담으로 연결해 드릴까요?'}}
 
 export function AppStateProvider({children}){
   const[state,setState]=useState(loadInitial);const timers=useRef([])
   const stateRef=useRef(state);const publicSyncTimer=useRef(null);const publicSyncDomains=useRef(new Set());const adminSyncTimer=useRef(null)
   const update=fn=>setState(prev=>fn(prev))
+  useEffect(()=>{
+    const expired=()=>{const bot=freshBotState();update(prev=>({...prev,...bot,session:{loggedIn:false,user:clone(demoUser)},applications:[],cancellations:[],favoriteIds:[],notifications:[],authLoading:false}))}
+    window.addEventListener('damoim:session-expired',expired)
+    return()=>window.removeEventListener('damoim:session-expired',expired)
+  },[])
   useEffect(()=>{stateRef.current=state},[state])
-  useEffect(()=>{localStorage.setItem(STORAGE_KEY,JSON.stringify({conversations:state.conversations,activeBotConversationId:state.activeBotConversationId,adminProfile:state.adminProfile,auditLog:state.auditLog}))},[state.conversations,state.activeBotConversationId,state.adminProfile,state.auditLog])
+  useEffect(()=>{localStorage.setItem(STORAGE_KEY,JSON.stringify({adminProfile:state.adminProfile,auditLog:state.auditLog}))},[state.adminProfile,state.auditLog])
+  useEffect(()=>{
+    if(!state.session.loggedIn||state.session.user?.role!=='STUDENT'||state.session.user?.id==null)return
+    saveBotHistory(state.session.user.id,state.conversations,state.activeBotConversationId)
+  },[state.session.loggedIn,state.session.user?.id,state.session.user?.role,state.conversations,state.activeBotConversationId])
   useEffect(()=>()=>timers.current.forEach(clearTimeout),[])
   useEffect(()=>{
-    if(!state.session.loggedIn||state.session.user?.role!=='STUDENT')return
+    if(!state.session.loggedIn)return
+    const admin=state.session.user?.role==='ADMIN'
     return openNotificationStream(n=>{
-      update(prev=>({...prev,notifications:[mapNotification(n),...prev.notifications.filter(x=>x.id!==n.id)]}))
-      if(n.type==='FEE')userApi.me().then(user=>update(prev=>({...prev,session:{loggedIn:true,user}}))).catch(()=>{})
+      update(prev=>admin?{...prev,adminNotifications:[mapAdminNotification(n),...prev.adminNotifications.filter(x=>x.id!==n.id)]}:{...prev,notifications:[mapNotification(n),...prev.notifications.filter(x=>x.id!==n.id)]})
+      if(!admin&&n.type==='FEE')userApi.me().then(user=>update(prev=>({...prev,session:{loggedIn:true,user}}))).catch(()=>{})
     },()=>{})
   },[state.session.loggedIn,state.session.user?.id,state.session.user?.role])
   useEffect(()=>{
@@ -60,8 +76,8 @@ export function AppStateProvider({children}){
     return()=>socket.close()
   },[state.session.loggedIn,state.session.user?.id,state.session.user?.role])
 
-  const mergeEvents=server=>server.map(e=>({...seedEvents.find(x=>x.title===e.title),...e,imageUrl:e.imageUrl?.startsWith('/assets')||e.imageUrl?.startsWith('data:')?e.imageUrl:(seedEvents.find(x=>x.title===e.title)?.imageUrl??e.imageUrl)}))
-  const isPublicEvent=e=>e?.status==='OPEN'||e?.status==='ALWAYS'
+  const mergeEvents=server=>server.map(e=>normalizeEvent(e,seedEvents.find(x=>x.title===e.title)))
+  const isPublicEvent=e=>e?.status==='SCHEDULED'||e?.status==='OPEN'||e?.status==='ALWAYS'
   const sameMonth=(value,year,month)=>{if(!value)return false;const d=new Date(value);return d.getFullYear()===year&&d.getMonth()+1===month}
   const toServerDate=value=>{if(!value)return null;const d=new Date(value);if(Number.isNaN(d.getTime()))return String(value).length===16?`${value}:00`:String(value);const pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`}
   const loadCalendarMonth=async(year,month)=>{
@@ -103,12 +119,13 @@ export function AppStateProvider({children}){
     try{
       const user=userOverride??await userApi.me()
       const [parts,favs,notes,humanChats]=await Promise.all([activityApi.participations(),activityApi.favorites(),notificationApi.all(),user.role==='STUDENT'?chatApi.mine():Promise.resolve([])])
-      const apps=parts.filter(p=>p.status==='APPLIED'||p.status==='PAID').map(mapParticipation)
+      const apps=parts.filter(p=>['APPLIED','PAYMENT_REQUIRED','PAID','WAITING'].includes(p.status)).map(mapParticipation)
       const cancels=parts.filter(p=>p.status==='CANCELLED'||p.status==='REFUNDED').map(mapParticipation)
-      update(prev=>({...prev,session:{loggedIn:true,user},applications:apps,cancellations:cancels,favoriteIds:favs.map(f=>f.eventId),notifications:notes.map(mapNotification),conversations:[...prev.conversations.filter(c=>c.type==='BOT'),...humanChats.map(mapServerConversation)],authLoading:false,serverError:''}))
+      const bot=user.role==='STUDENT'?(loadBotHistory(user.id)??freshBotState()):freshBotState()
+      update(prev=>({...prev,session:{loggedIn:true,user},applications:apps,cancellations:cancels,favoriteIds:favs.map(f=>f.eventId),notifications:notes.map(mapNotification),adminNotifications:user.role==='ADMIN'?notes.map(mapAdminNotification):prev.adminNotifications,conversations:[...bot.conversations,...humanChats.map(mapServerConversation)],activeBotConversationId:bot.activeBotConversationId,authLoading:false,serverError:''}))
       if(user.role==='ADMIN')await hydrateAdmin()
       return user
-    }catch(e){authApi.clear();update(prev=>({...prev,session:{loggedIn:false,user:clone(demoUser)},applications:[],cancellations:[],favoriteIds:[],notifications:[],authLoading:false,serverError:e.message}));throw e}
+    }catch(e){authApi.clear();const bot=freshBotState();update(prev=>({...prev,...bot,session:{loggedIn:false,user:clone(demoUser)},applications:[],cancellations:[],favoriteIds:[],notifications:[],authLoading:false,serverError:e.message}));throw e}
   }
   const hydrateAdmin=async()=>{
     try{
@@ -125,16 +142,20 @@ export function AppStateProvider({children}){
   },[])
   useEffect(()=>{
     if(!state.session.loggedIn||state.session.user?.role!=='ADMIN')return
-    return openAdminSyncStream(change=>{
+    const closeStream=openAdminSyncStream(change=>{
       if(change.domain==='PARTICIPATION'){
-        const applied=change.action==='APPLIED'
-        update(prev=>({...prev,adminNotifications:[{id:`ad-sync-${nextId()}`,title:applied?'새 이벤트 신청이 접수되었습니다.':'이벤트 신청 취소가 접수되었습니다.',body:`이벤트 #${change.entityId} 신청 상태가 변경되었습니다.`,time:'방금 전',to:'/admin/events',read:false},...prev.adminNotifications]}))
+        const paid=change.action==='PAID'||change.action==='PAYMENT_DONE'
+        const title=paid?'이벤트 결제가 완료되었습니다.':change.action==='WAITING'?'새 대기 신청이 접수되었습니다.':change.action==='CANCELLED'?'이벤트 신청 취소가 접수되었습니다.':change.action==='PAYMENT_REQUIRED'||change.action==='PROMOTED'?'대기자가 자동 승급되었습니다.':'새 이벤트 신청이 접수되었습니다.'
+        update(prev=>({...prev,adminNotifications:[{id:`ad-sync-${nextId()}`,title,body:`이벤트 ${change.entityId?`#${change.entityId} `:''}신청 상태가 변경되었습니다.`,time:'방금 전',to:change.entityId?`/admin/events/${change.entityId}`:'/admin/events',read:false},...prev.adminNotifications]}))
       }
       if(change.domain==='SURVEY'&&change.action==='RESPONSE_ADDED')update(prev=>({...prev,adminNotifications:[{id:`ad-sync-${nextId()}`,title:'새 설문 응답이 도착했습니다.',body:`설문 #${change.entityId} 응답 결과가 갱신되었습니다.`,time:'방금 전',to:`/admin/surveys/${change.entityId}/results`,read:false},...prev.adminNotifications]}))
       if(change.domain==='FEE')update(prev=>({...prev,adminNotifications:[{id:`ad-sync-${nextId()}`,title:'회비 명단이 갱신되었습니다.',body:'납부/인증 상태와 대시보드 통계를 다시 불러왔습니다.',time:'방금 전',to:'/admin/members',read:false},...prev.adminNotifications]}))
       if(adminSyncTimer.current)clearTimeout(adminSyncTimer.current)
       adminSyncTimer.current=setTimeout(()=>hydrateAdmin().catch(()=>{}),150)
     },()=>{})
+    // SSE가 프록시나 절전 모드로 잠시 끊겨도 관리자 화면은 자동으로 최신 DB 상태를 회복한다.
+    const poll=setInterval(()=>hydrateAdmin().catch(()=>{}),10000)
+    return()=>{closeStream?.();clearInterval(poll)}
   },[state.session.loggedIn,state.session.user?.id,state.session.user?.role])
   useEffect(()=>()=>{if(publicSyncTimer.current)clearTimeout(publicSyncTimer.current);if(adminSyncTimer.current)clearTimeout(adminSyncTimer.current)},[])
 
@@ -142,8 +163,8 @@ export function AppStateProvider({children}){
   const signup=async data=>{const result=await authApi.signupAndLogin(data);await hydratePrivate(result.user);return result.user}
   const sendEmailCode=email=>authApi.sendCode(email)
   const verifyEmailCode=(email,code)=>authApi.verifyCode(email,code)
-  const logout=async()=>{await authApi.logout();update(prev=>({...prev,session:{loggedIn:false,user:clone(demoUser)},applications:[],cancellations:[],favoriteIds:[],notifications:[]}))}
-  const refreshMe=async()=>{const user=await userApi.me();update(prev=>({...prev,session:{loggedIn:true,user}}));return user}
+  const logout=async()=>{await authApi.logout();const bot=freshBotState();update(prev=>({...prev,...bot,session:{loggedIn:false,user:clone(demoUser)},applications:[],cancellations:[],favoriteIds:[],notifications:[]}))}
+  const refreshMe=async()=>hydratePrivate()
 
   const toggleFavorite=async eventId=>{
     if(!state.session.loggedIn)throw new Error('로그인이 필요합니다.')
@@ -154,12 +175,13 @@ export function AppStateProvider({children}){
   const applyEvent=async(event,amount=0)=>{
     if(!state.session.loggedIn)throw new Error('로그인이 필요합니다.')
     const p=mapParticipation(await activityApi.apply(event.id,amount))
-    update(prev=>({...prev,applications:[p,...prev.applications.filter(x=>x.eventId!==event.id)],cancellations:prev.cancellations.filter(x=>x.eventId!==event.id),events:prev.events.map(e=>e.id===event.id?{...e,appliedCount:(e.appliedCount??0)+1}:e)}))
-    const notes=await notificationApi.all();update(prev=>({...prev,notifications:notes.map(mapNotification)}));return p
+    update(prev=>({...prev,applications:[p,...prev.applications.filter(x=>x.eventId!==event.id)],cancellations:prev.cancellations.filter(x=>x.eventId!==event.id),events:prev.events.map(e=>e.id===event.id&&p.status!=='WAITING'?{...e,appliedCount:(e.appliedCount??0)+1}:e)}))
+    try{const notes=await notificationApi.all();update(prev=>({...prev,notifications:notes.map(mapNotification)}))}catch{/* Application is already saved; notification refresh must not turn it into a failure. */}return p
   }
   const cancelEvent=async(eventId,refundAmount=0)=>{
+    const previous=state.applications.find(x=>x.eventId===Number(eventId))
     const p=mapParticipation(await activityApi.cancel(Number(eventId),refundAmount))
-    update(prev=>({...prev,applications:prev.applications.filter(x=>x.eventId!==Number(eventId)),cancellations:[p,...prev.cancellations.filter(x=>x.eventId!==Number(eventId))],events:prev.events.map(e=>e.id===Number(eventId)?{...e,appliedCount:Math.max(0,(e.appliedCount??0)-1)}:e)}))
+    update(prev=>({...prev,applications:prev.applications.filter(x=>x.eventId!==Number(eventId)),cancellations:[p,...prev.cancellations.filter(x=>x.eventId!==Number(eventId))],events:prev.events.map(e=>e.id===Number(eventId)&&previous?.status!=='WAITING'?{...e,appliedCount:Math.max(0,(e.appliedCount??0)-1)}:e)}))
     const notes=await notificationApi.all();update(prev=>({...prev,notifications:notes.map(mapNotification)}));return p
   }
   const markNotificationRead=async id=>{const n=state.notifications.find(x=>x.id===id);if(n?.server)try{await notificationApi.read(id)}catch{}update(prev=>({...prev,notifications:prev.notifications.map(x=>x.id===id?{...x,read:true}:x)}))}
@@ -168,18 +190,19 @@ export function AppStateProvider({children}){
 
   const uploadFeeMembers=async file=>{const result=await adminServerApi.uploadFeeCsv(file);await refreshMe().catch(()=>{});await hydrateAdmin();return result}
   const updateMember=async(id,data)=>{const current=state.adminMembers.find(m=>m.id===Number(id));const saved=await adminServerApi.updateFeePayer(id,{paid:data.paid??current.paid,verified:data.verified??current.verified});update(prev=>({...prev,adminMembers:prev.adminMembers.map(m=>m.id===saved.id?saved:m)}));await hydrateAdmin();return saved}
+  const allowParticipationReapply=async id=>{const saved=await adminServerApi.allowReapply(id);update(prev=>({...prev,adminCancellations:prev.adminCancellations.map(x=>x.id===saved.id?saved:x),adminParticipations:prev.adminParticipations.map(x=>x.id===saved.id?saved:x),auditLog:log(prev,`${saved.userName}님의 ${saved.eventTitle} 재신청을 허용했습니다.`)}));return saved}
 
   const log=(prev,action,to='/admin')=>[{id:`log-${nextId()}`,time:nowLabel(),actor:'관리자',action,to},...prev.auditLog].slice(0,80)
   const localNotify=(prev,n)=>[{id:`local-${nextId()}`,time:'방금 전',read:false,server:false,...n},...prev.notifications]
   const adminNotify=(prev,n)=>[{id:`ad-${nextId()}`,time:'방금 전',read:false,...n},...prev.adminNotifications]
-  const markAdminNotificationRead=id=>update(prev=>({...prev,adminNotifications:prev.adminNotifications.map(n=>n.id===id?{...n,read:true}:n)}))
-  const markAllAdminNotificationsRead=()=>update(prev=>({...prev,adminNotifications:prev.adminNotifications.map(n=>({...n,read:true}))}))
+  const markAdminNotificationRead=async id=>{const n=state.adminNotifications.find(x=>x.id===id);if(n?.server)try{await notificationApi.read(id)}catch{}update(prev=>({...prev,adminNotifications:prev.adminNotifications.map(x=>x.id===id?{...x,read:true}:x)}))}
+  const markAllAdminNotificationsRead=async()=>{try{await notificationApi.readAll()}catch{}update(prev=>({...prev,adminNotifications:prev.adminNotifications.map(n=>({...n,read:true}))}))}
 
   // 서버 연동 2단계: 관리자 CRUD는 Spring Boot/MySQL을 단일 기준 데이터로 사용한다.
   const eventPayload=data=>({title:data.title,summary:data.summary||data.description||data.title,location:data.location||'',startAt:toServerDate(data.startAt),endAt:toServerDate(data.endAt),applyStartAt:toServerDate(data.applyStartAt),applyEndAt:toServerDate(data.applyEndAt),paidPrice:Number(data.paidPrice||0),unpaidPrice:Number(data.unpaidPrice||0),capacity:data.capacity===null||data.capacity===''?null:Number(data.capacity),requireFeePaid:Boolean(data.requireFeePaid),status:data.status||'OPEN',badgeLabel:data.badgeLabel||'참여자 모집',imageUrl:data.imageUrl||'/assets/home/event-mt.webp'})
   const refreshCalendarDates=async values=>{const keys=[...new Set(values.filter(Boolean).map(v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:`${d.getFullYear()}-${d.getMonth()+1}`}).filter(Boolean))];await Promise.all(keys.map(k=>{const[y,m]=k.split('-').map(Number);return loadCalendarMonth(y,m)}))}
-  const addEvent=async data=>{const saved=await adminServerApi.createEvent(eventPayload(data));update(prev=>({...prev,events:isPublicEvent(saved)?[{...data,...saved},...prev.events.filter(e=>e.id!==saved.id)]:prev.events.filter(e=>e.id!==saved.id),adminEvents:[{...data,...saved},...prev.adminEvents.filter(e=>e.id!==saved.id)],auditLog:log(prev,`${saved.title} 이벤트를 등록했습니다.`)}));await refreshCalendarDates([saved.applyStartAt,saved.applyEndAt,saved.startAt,saved.endAt]);await hydrateAdmin().catch(()=>{});return saved.id}
-  const updateEvent=async(id,data)=>{const saved=await adminServerApi.updateEvent(id,eventPayload(data));update(prev=>{const merged={...(prev.events.find(e=>e.id===Number(id))??{}),...data,...saved};const publicEvents=isPublicEvent(saved)?[merged,...prev.events.filter(e=>e.id!==Number(id))]:prev.events.filter(e=>e.id!==Number(id));return {...prev,events:publicEvents,adminEvents:prev.adminEvents.map(e=>e.id===Number(id)?{...e,...data,...saved}:e),auditLog:log(prev,`${saved.title} 이벤트를 수정했습니다.`)}});await refreshCalendarDates([saved.applyStartAt,saved.applyEndAt,saved.startAt,saved.endAt]);await hydrateAdmin().catch(()=>{});return saved}
+  const addEvent=async data=>{const saved=await adminServerApi.createEvent(eventPayload(data));update(prev=>({...prev,events:isPublicEvent(saved)?[normalizeEvent({...data,...saved}),...prev.events.filter(e=>e.id!==saved.id)]:prev.events.filter(e=>e.id!==saved.id),adminEvents:[normalizeEvent({...data,...saved}),...prev.adminEvents.filter(e=>e.id!==saved.id)],auditLog:log(prev,`${saved.title} 이벤트를 등록했습니다.`)}));await refreshCalendarDates([saved.applyStartAt,saved.applyEndAt,saved.startAt,saved.endAt]);await hydrateAdmin().catch(()=>{});return saved.id}
+  const updateEvent=async(id,data)=>{const saved=await adminServerApi.updateEvent(id,eventPayload(data));update(prev=>{const merged=normalizeEvent({...(prev.events.find(e=>e.id===Number(id))??{}),...data,...saved});const publicEvents=isPublicEvent(saved)?[merged,...prev.events.filter(e=>e.id!==Number(id))]:prev.events.filter(e=>e.id!==Number(id));return {...prev,events:publicEvents,adminEvents:prev.adminEvents.map(e=>e.id===Number(id)?normalizeEvent({...e,...data,...saved}):e),auditLog:log(prev,`${saved.title} 이벤트를 수정했습니다.`)}});await refreshCalendarDates([saved.applyStartAt,saved.applyEndAt,saved.startAt,saved.endAt]);await hydrateAdmin().catch(()=>{});return saved}
   const deleteEvent=async id=>{const target=state.events.find(e=>e.id===Number(id));await adminServerApi.deleteEvent(id);update(prev=>({...prev,events:prev.events.filter(e=>e.id!==Number(id)),adminEvents:prev.adminEvents.filter(e=>e.id!==Number(id)),calendarItems:prev.calendarItems.filter(i=>!(i.type==='EVENT'&&i.linkedEntityId===Number(id))),auditLog:log(prev,`${target?.title??`이벤트 #${id}`}를 삭제했습니다.`)}));await refreshCalendarDates([target?.applyStartAt,target?.applyEndAt,target?.startAt,target?.endAt]);await hydrateAdmin().catch(()=>{})}
 
   const addNotice=async data=>{const saved=await adminServerApi.createNotice(data);update(prev=>({...prev,notices:[saved,...prev.notices.filter(n=>n.id!==saved.id)],auditLog:log(prev,`${saved.title} 공지를 게시했습니다.`)}));return saved.id}
@@ -206,14 +229,17 @@ export function AppStateProvider({children}){
 
   const ensureBotConversation=()=>{let id=state.activeBotConversationId;if(id&&state.conversations.some(c=>c.id===id))return id;id=`bot-${nextId()}`;update(prev=>({...prev,activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',text:'안녕하세요. 다모임 AI 챗봇입니다. 무엇을 도와드릴까요?',createdAt:nowLabel()}]},...prev.conversations]}));return id}
   const sendBotMessage=(conversationId,text)=>{const q=text.trim();if(!q)return;const id=conversationId||ensureBotConversation();update(prev=>({...prev,activeBotConversationId:id,conversations:prev.conversations.map(c=>c.id===id?{...c,updatedAt:nowLabel(),preview:q,messages:[...c.messages,{id:nextId(),role:'user',text:q,createdAt:nowLabel()}]}:c)}));const answer=botAnswer(q);const timer=setTimeout(()=>update(prev=>({...prev,conversations:prev.conversations.map(c=>c.id===id?{...c,updatedAt:nowLabel(),preview:answer.text,messages:[...c.messages,{id:nextId(),role:'assistant',text:answer.text,createdAt:nowLabel(),escalationOffer:!answer.resolved}]}:c),notifications:localNotify(prev,{title:'AI 챗봇 답변이 도착했습니다.',body:answer.text.slice(0,55),type:'CHATBOT',to:`/chatbot?conversation=${id}`})})),500);timers.current.push(timer)}
-  const escalateToHuman=async botConversationId=>{const existing=state.conversations.find(c=>c.type==='HUMAN'&&c.sourceBotConversationId===botConversationId&&c.status!=='CLOSED');if(existing)return existing.id;const saved=mapServerConversation(await chatApi.create(botConversationId,''));update(prev=>({...prev,conversations:[saved,...prev.conversations.filter(c=>c.id!==saved.id)]}));return saved.id}
+  // 브라우저에 저장된 상담 상태는 관리자가 방금 종료한 사실을 아직 모를 수 있다.
+  // 연결 여부는 항상 서버가 판단하게 해야 종료된 상담 대신 새 상담이 생성된다.
+  // 서버의 createOrReuse가 진행 중 상담은 재사용하므로 중복 상담도 생기지 않는다.
+  const escalateToHuman=async botConversationId=>{const saved=mapServerConversation(await chatApi.create(botConversationId||null,''));update(prev=>({...prev,conversations:[saved,...prev.conversations.filter(c=>String(c.id)!==String(saved.id))]}));return saved.id}
   const sendHumanMessage=async(conversationId,text)=>{const q=text.trim();if(!q)return;const saved=await chatApi.send(conversationId,q);update(prev=>({...prev,conversations:prev.conversations.map(c=>String(c.id)===String(conversationId)?{...c,status:'WAITING',updatedAt:saved.createdAt,preview:saved.text,messages:[...c.messages,saved]}:c)}));return saved}
   const sendCouncilMessage=async(conversationId,text,{close=false}={})=>{const reply=text.trim();if(!reply)return;const saved=await chatApi.adminSend(conversationId,reply,close);update(prev=>({...prev,conversations:prev.conversations.map(c=>String(c.id)===String(conversationId)?{...c,status:close?'CLOSED':'IN_PROGRESS',updatedAt:saved.createdAt,preview:saved.text,messages:[...c.messages,saved]}:c)}));return saved}
 
 
   const adminStats=useMemo(()=>{const ongoingEvents=state.events.filter(e=>e.status==='OPEN'||e.status==='ALWAYS').length;const paidCount=state.metrics.paidCount,unpaidCount=state.metrics.unpaidCount,total=paidCount+unpaidCount;return{ongoingEvents,totalApplicants:state.metrics.totalApplicants,paidCount,unpaidCount,paymentRate:total?Math.round((paidCount/total)*1000)/10:0,weeklyApplicants:state.metrics.weeklyApplicants,weeklyPaid:state.metrics.weeklyPaid,weeklyInquiries:state.metrics.weeklyInquiries,monthlyRevenue:state.metrics.monthlyRevenue}},[state.events,state.metrics])
   const resetDemoState=()=>{authApi.clear();localStorage.removeItem(STORAGE_KEY);setState({...initialState,authLoading:false})}
-  const value=useMemo(()=>({...state,adminStats,isFavorite:id=>state.favoriteIds.includes(Number(id)),isApplied:id=>state.applications.some(x=>x.eventId===Number(id)),login,signup,sendEmailCode,verifyEmailCode,logout,refreshMe,toggleFavorite,applyEvent,cancelEvent,markNotificationRead,markAllNotificationsRead,markAdminNotificationRead,markAllAdminNotificationsRead,uploadFeeMembers,updateMember,hydrateAdmin,loadPublic,loadCalendarMonth,addEvent,updateEvent,deleteEvent,addNotice,updateNotice,deleteNotice,addSurvey,updateSurvey,deleteSurvey,submitSurvey,addCalendarItem,updateCalendarItem,deleteCalendarItem,updateAdminSettings,addSpending,updateSpending,deleteSpending,replyInquiry,updateProfile,sendBotMessage,escalateToHuman,sendHumanMessage,sendCouncilMessage,resetDemoState}),[state,adminStats])
+  const value=useMemo(()=>({...state,adminStats,isFavorite:id=>state.favoriteIds.includes(Number(id)),isApplied:id=>state.applications.some(x=>x.eventId===Number(id)),login,signup,sendEmailCode,verifyEmailCode,logout,refreshMe,toggleFavorite,applyEvent,cancelEvent,markNotificationRead,markAllNotificationsRead,markAdminNotificationRead,markAllAdminNotificationsRead,uploadFeeMembers,updateMember,allowParticipationReapply,hydrateAdmin,loadPublic,loadCalendarMonth,addEvent,updateEvent,deleteEvent,addNotice,updateNotice,deleteNotice,addSurvey,updateSurvey,deleteSurvey,submitSurvey,addCalendarItem,updateCalendarItem,deleteCalendarItem,updateAdminSettings,addSpending,updateSpending,deleteSpending,replyInquiry,updateProfile,sendBotMessage,escalateToHuman,sendHumanMessage,sendCouncilMessage,resetDemoState}),[state,adminStats])
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>
 }
 export const useAppState=()=>{const value=useContext(AppStateContext);if(!value)throw new Error('useAppState must be used inside AppStateProvider');return value}

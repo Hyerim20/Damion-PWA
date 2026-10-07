@@ -1,17 +1,31 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { CheckCircle2, XCircle } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect,useRef,useState } from 'react'
+import { Link,useSearchParams } from 'react-router-dom'
 import UserPageShell from '../../components/user/UserPageShell'
-import { useAppState } from '../../state/AppStateContext'
+import { activityApi } from '../../api/activityApi'
+import { paymentApi } from '../../api/paymentApi'
 import './UserPages.css'
 import './ResultPage.css'
-
 export default function PaymentResultPage({success=true}){
-  const [params]=useSearchParams(); const eventId=Number(params.get('eventId')||1)
-  const {events,session,applyEvent}=useAppState();
-  const event=useMemo(()=>events.find(e=>e.id===eventId)??events[0],[eventId,events])
-  const amount=session.user.feePaid?event.paidPrice:event.unpaidPrice
- const appliedRef=useRef(false)
-  useEffect(()=>{if(success&&!appliedRef.current&&params.get('applied')!=='1'){applyEvent(event,amount).catch(console.error);appliedRef.current=true}},[success,event,amount,applyEvent,params])
-  return <UserPageShell compact><div className="result-card content-card">{success?<CheckCircle2 className="result-card__success" size={64}/>:<XCircle className="result-card__fail" size={64}/>}<h1>{success?'신청이 완료되었습니다.':'결제를 완료하지 못했습니다.'}</h1><p>{success?'신청 내역은 마이페이지에서 언제든 확인할 수 있습니다.':'결제 정보 또는 네트워크 상태를 확인하고 다시 시도해 주세요.'}</p><div className="result-card__summary"><span>처리 상태</span><strong>{success?'신청 완료':'결제 실패'}</strong></div><div className="result-card__buttons"><Link className="secondary-btn" to="/events">이벤트 보기</Link><Link className="primary-btn" to={success?'/mypage/applications':`/events/${event.id}`}>{success?'신청내역 보기':'다시 시도'}</Link></div></div></UserPageShell>
+ const [params]=useSearchParams();const orderId=params.get('orderId'),key=params.get('paymentKey'),amount=Number(params.get('amount')),eventId=Number(params.get('eventId'))
+ const [result,setResult]=useState(null),[error,setError]=useState('');const confirmation=useRef(null)
+ useEffect(()=>{
+  let stopped=false,timer
+  async function check(){try{
+   if(!success){setResult({status:'FAILED'});return}
+   if(orderId){
+    if(key&&!confirmation.current)confirmation.current=paymentApi.confirm({orderId,paymentKey:key,amount})
+    const initial=confirmation.current?await confirmation.current:await paymentApi.order(orderId)
+    async function poll(order){
+     if(stopped)return;setResult(order)
+     if(['READY','PROCESSING','UNKNOWN','CANCEL_PENDING'].includes(order.status))timer=setTimeout(async()=>{try{await poll(await paymentApi.order(orderId))}catch(e){if(!stopped)setError(e.message)}},5000)
+    }
+    await poll(initial)
+   }else{
+    const parts=await activityApi.participations();if(!stopped)setResult({status:parts.some(p=>Number(p.eventId)===eventId&&['APPLIED','PAID'].includes(p.status))?'DONE':'FAILED'})
+   }
+  }catch(e){if(!stopped)setError(e.message)}}
+  check();return()=>{stopped=true;clearTimeout(timer)}
+ },[success,orderId,key,amount,eventId])
+ const done=result?.status==='DONE',pending=!error&&(!result||['READY','PROCESSING','UNKNOWN','CANCEL_PENDING'].includes(result.status))
+ return <UserPageShell compact><div className="result-card content-card"><h1>{done?'신청이 완료되었습니다.':pending?'결제 상태를 확인하고 있습니다.':'처리 상태를 확인해 주세요.'}</h1><p role={error?'alert':'status'}>{error||result?.message||(done?'서버에서 결제 승인과 참가 확정을 확인했습니다.':pending?'중복 결제를 시도하지 마세요. 서버가 결제사 기록을 확인합니다.':'신청이 확정되지 않았습니다.')}</p><div className="result-card__summary">{result?.status||'확인 중'}</div><Link className="primary-btn" to="/mypage/applications">신청내역 보기</Link><Link className="secondary-btn" to="/mypage/payments">결제 진행 내역</Link></div></UserPageShell>
 }

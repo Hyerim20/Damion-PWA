@@ -61,12 +61,25 @@ public class SurveySubmissionService {
         return submissions.findByUserIdOrderBySubmittedAtDesc(currentUser.requireUserId()).stream().map(SurveySubmissionResponse::from).toList();
     }
 
+    private Map<String,Map<String,Long>> aggregate(List<SurveySubmissionResponse> list){
+        Map<String,Map<String,Long>> counts=new LinkedHashMap<>();
+        for(var submission:list)for(var answer:submission.answers().entrySet())counts.computeIfAbsent(answer.getKey(),k->new LinkedHashMap<>()).merge(answer.getValue(),1L,Long::sum);
+        return counts;
+    }
+
+    @Transactional(readOnly=true)
+    public PublicSurveyResultsResponse publicResults(Long surveyId){
+        Survey survey=surveys.findById(surveyId).orElseThrow(()->new IllegalArgumentException("설문을 찾을 수 없습니다."));
+        boolean manuallyClosed=!"OPEN".equalsIgnoreCase(survey.getStatus())&&!"SCHEDULED".equalsIgnoreCase(survey.getStatus());
+        if(!manuallyClosed&&!LocalDateTime.now().isAfter(survey.getEndAt()))throw new IllegalStateException("설문 마감 후 결과를 확인할 수 있습니다.");
+        List<SurveySubmissionResponse> list=submissions.findBySurveyIdOrderBySubmittedAtDesc(surveyId).stream().map(SurveySubmissionResponse::from).toList();
+        return new PublicSurveyResultsResponse(surveyId,list.size(),aggregate(list));
+    }
+
     @Transactional(readOnly=true)
     public SurveyResultsResponse results(Long surveyId){
         if(currentUser.requireUser().getRole()!=UserRole.ADMIN)throw new IllegalStateException("관리자 권한이 필요합니다.");
         List<SurveySubmissionResponse> list=submissions.findBySurveyIdOrderBySubmittedAtDesc(surveyId).stream().map(SurveySubmissionResponse::from).toList();
-        Map<String,Map<String,Long>> counts=new LinkedHashMap<>();
-        for(var s:list)for(var e:s.answers().entrySet())counts.computeIfAbsent(e.getKey(),k->new LinkedHashMap<>()).merge(e.getValue(),1L,Long::sum);
-        return new SurveyResultsResponse(surveyId,list.size(),counts,list);
+        return new SurveyResultsResponse(surveyId,list.size(),aggregate(list),list);
     }
 }

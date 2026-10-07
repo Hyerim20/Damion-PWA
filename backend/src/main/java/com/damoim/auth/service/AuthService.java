@@ -1,8 +1,10 @@
 package com.damoim.auth.service;
 
 import com.damoim.auth.dto.*;
+import com.damoim.auth.exception.AuthenticationExpiredException;
 import com.damoim.auth.security.JwtTokenProvider;
 import com.damoim.feepayer.repository.FeePayerRepository;
+import com.damoim.feepayer.entity.FeePayer;
 import com.damoim.user.dto.UserResponse;
 import com.damoim.user.entity.User;
 import com.damoim.user.entity.UserRole;
@@ -49,6 +51,10 @@ public class AuthService {
             email, passwordEncoder.encode(request.password()), request.name().trim(), request.studentId().trim(),
             request.phone().trim(), request.major(), request.grade(), UserRole.STUDENT, feePaid, true
         ));
+        feePayerRepository.findFirstByStudentIdAndNameAndPhone(user.getStudentId(), user.getName(), user.getPhone())
+            .orElseGet(() -> feePayerRepository.save(new FeePayer(
+                user.getStudentId(), user.getName(), user.getPhone(), user.isFeePaid(), user.isIdentityVerified()
+            )));
         return issue(user);
     }
 
@@ -63,26 +69,41 @@ public class AuthService {
     }
 
     public AuthResponse reissue(ReissueRequest request) {
-        Long userId;
-        try { userId = jwtTokenProvider.getUserId(request.refreshToken()); }
-        catch (Exception e) { throw new IllegalArgumentException("유효하지 않은 Refresh Token입니다."); }
-        String saved = redisTemplate.opsForValue().get(refreshKey(userId));
-        if (saved == null || !saved.equals(request.refreshToken())) throw new IllegalArgumentException("Refresh Token이 만료되었거나 로그아웃되었습니다.");
-        User user = userRepository.findById(userId).orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
-        return issue(user);
+        try {
+            var claims = jwtTokenProvider.parse(request.refreshToken());
+            if (!"refresh".equals(claims.get("type"))) throw new AuthenticationExpiredException();
+            String sid = claims.get("sid", String.class);
+            if (sid == null || !request.refreshToken().equals(redisTemplate.opsForValue().get(refreshKey(sid))))
+                throw new AuthenticationExpiredException();
+            User user = userRepository.findById(Long.valueOf(claims.getSubject()))
+                .orElseThrow(AuthenticationExpiredException::new);
+            // Keep the session's absolute lifetime; concurrent tabs cannot invalidate each other.
+            return new AuthResponse(jwtTokenProvider.createAccessToken(user, sid), request.refreshToken(),
+                jwtTokenProvider.getAccessExpirationSeconds(), UserResponse.from(user));
+        } catch (AuthenticationExpiredException e) {
+            throw e;
+        } catch (Exception e) {
+            // Invalid, malformed and cryptographically expired refresh tokens all mean the same thing to the client.
+            throw new AuthenticationExpiredException();
+        }
     }
 
     public void logout(LogoutRequest request) {
-        try { redisTemplate.delete(refreshKey(jwtTokenProvider.getUserId(request.refreshToken()))); }
-        catch (Exception ignored) {}
+        try {
+            var claims = jwtTokenProvider.parse(request.refreshToken());
+            String sid = claims.get("sid", String.class);
+            if ("refresh".equals(claims.get("type")) && sid != null)
+                redisTemplate.delete(refreshKey(sid));
+        } catch (Exception ignored) {}
     }
 
-    private AuthResponse issue(User user) {
-        String access = jwtTokenProvider.createAccessToken(user);
-        String refresh = jwtTokenProvider.createRefreshToken(user);
-        redisTemplate.opsForValue().set(refreshKey(user.getId()), refresh, Duration.ofSeconds(jwtTokenProvider.getRefreshExpirationSeconds()));
+    public AuthResponse issue(User user) {
+        String sid = java.util.UUID.randomUUID().toString();
+        String access = jwtTokenProvider.createAccessToken(user, sid);
+        String refresh = jwtTokenProvider.createRefreshToken(user, sid);
+        redisTemplate.opsForValue().set(refreshKey(sid), refresh, Duration.ofSeconds(jwtTokenProvider.getRefreshExpirationSeconds()));
         return new AuthResponse(access, refresh, jwtTokenProvider.getAccessExpirationSeconds(), UserResponse.from(user));
     }
 
-    private String refreshKey(Long userId) { return "auth:refresh:" + userId; }
+    private String refreshKey(String sid) { return "auth:session:" + sid; }
 }

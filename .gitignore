@@ -34,3 +34,31 @@ logs/
 
 # Backup folders
 frontend_backup/
+
+# Packaged project copies
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Credentials / certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials*.json
+secrets/
+**/application-secret.yml
+**/application-local-secret.yml
+
+# Test / coverage / temporary output
+coverage/
+.nyc_output/
+*.tmp
+*.swp
+
+.local-backups/
+
+# Local handoff/package copies
+_handoff/

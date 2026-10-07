@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F7F9FC"/><stop offset="1" stop-color="#EEF3FA"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#17314F" flood-opacity=".12"/></filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 Z" fill="#6B7B8F"/></marker>
+    <style>
+      text{font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif;fill:#172437}
+      .title{font-size:44px;font-weight:700}.sub{font-size:21px;fill:#617085}
+      .label{font-size:25px;font-weight:700}.body{font-size:18px;fill:#516075}.small{font-size:16px;fill:#6A788B}
+      .box{fill:#fff;stroke:#D9E2EE;stroke-width:2;rx:22;filter:url(#shadow)}
+      .accent{fill:#EAF2FF;stroke:#8AB2F2}.data{fill:#EEF9F3;stroke:#8BC7A5}.external{fill:#FFF6E8;stroke:#EDBD70}
+      .line{stroke:#6B7B8F;stroke-width:3;fill:none;marker-end:url(#arrow)}
+      .dash{stroke:#95A3B5;stroke-width:2.5;stroke-dasharray:9 8;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <text x="80" y="78" class="title">다모임 시스템 구성</text>
+  <text x="80" y="116" class="sub">사용자와 관리자가 하나의 백엔드와 데이터로 연결되는 캠퍼스 행사 운영 구조</text>
+
+  <rect x="70" y="205" width="245" height="150" class="box accent"/>
+  <text x="192" y="254" text-anchor="middle" class="label">사용자 PWA</text>
+  <text x="192" y="292" text-anchor="middle" class="body">행사 · 신청 · 결제</text>
+  <text x="192" y="322" text-anchor="middle" class="body">설문 · 알림 · 상담</text>
+
+  <rect x="70" y="475" width="245" height="150" class="box accent"/>
+  <text x="192" y="524" text-anchor="middle" class="label">관리자 웹</text>
+  <text x="192" y="562" text-anchor="middle" class="body">행사 · 신청자 관리</text>
+  <text x="192" y="592" text-anchor="middle" class="body">운영 상태 · 능동 알림</text>
+
+  <rect x="410" y="340" width="210" height="150" class="box"/>
+  <text x="515" y="392" text-anchor="middle" class="label">Nginx</text>
+  <text x="515" y="430" text-anchor="middle" class="body">정적 화면 제공</text>
+  <text x="515" y="460" text-anchor="middle" class="body">/api 요청 전달</text>
+
+  <rect x="720" y="265" width="380" height="300" class="box"/>
+  <text x="910" y="315" text-anchor="middle" class="label">Spring Boot API</text>
+  <line x1="760" y1="338" x2="1060" y2="338" stroke="#E2E8F0" stroke-width="2"/>
+  <text x="780" y="380" class="body">인증·권한</text><text x="945" y="380" class="body">행사·설문</text>
+  <text x="780" y="425" class="body">신청·대기자</text><text x="945" y="425" class="body">결제·환불</text>
+  <text x="780" y="470" class="body">실시간 상담</text><text x="945" y="470" class="body">능동 운영</text>
+  <rect x="772" y="505" width="276" height="35" rx="17" fill="#EAF2FF"/>
+  <text x="910" y="529" text-anchor="middle" class="small">트랜잭션 · 잠금 · 멱등성 검증</text>
+
+  <rect x="1205" y="205" width="270" height="140" class="box data"/>
+  <text x="1340" y="255" text-anchor="middle" class="label">MySQL</text>
+  <text x="1340" y="293" text-anchor="middle" class="body">회원 · 행사 · 신청</text>
+  <text x="1340" y="322" text-anchor="middle" class="body">주문 · 설문 · 상담 기록</text>
+
+  <rect x="1205" y="435" width="270" height="140" class="box data"/>
+  <text x="1340" y="485" text-anchor="middle" class="label">Redis</text>
+  <text x="1340" y="523" text-anchor="middle" class="body">로그인 세션 · 분산락</text>
+  <text x="1340" y="552" text-anchor="middle" class="body">요청 제한 · 트래픽 대기실</text>
+
+  <rect x="390" y="705" width="260" height="110" class="box external"/>
+  <text x="520" y="748" text-anchor="middle" class="label">외부 서비스</text>
+  <text x="520" y="785" text-anchor="middle" class="body">SMTP · 토스 · 카카오</text>
+
+  <rect x="770" y="705" width="280" height="110" class="box"/>
+  <text x="910" y="748" text-anchor="middle" class="label">실시간 전달</text>
+  <text x="910" y="785" text-anchor="middle" class="body">SSE · WebSocket</text>
+
+  <rect x="1170" y="705" width="305" height="110" class="box"/>
+  <text x="1322" y="748" text-anchor="middle" class="label">Outbox · Kafka</text>
+  <text x="1322" y="785" text-anchor="middle" class="body">알림 실패와 핵심 거래 분리</text>
+
+  <path d="M315 280 C355 280 360 385 410 385" class="line"/>
+  <path d="M315 550 C355 550 360 445 410 445" class="line"/>
+  <path d="M620 415 L720 415" class="line"/>
+  <path d="M1100 350 C1150 350 1150 275 1205 275" class="line"/>
+  <path d="M1100 480 L1205 505" class="line"/>
+  <path d="M825 565 C790 640 635 630 560 705" class="dash"/>
+  <path d="M910 565 L910 705" class="dash"/>
+  <path d="M1000 565 C1050 640 1230 625 1280 705" class="dash"/>
+
+  <rect x="70" y="840" width="1405" height="2" fill="#D6DFEA"/>
+  <text x="772" y="875" text-anchor="middle" class="small">핵심 목표: 동시 접속 상황에서도 정원 초과 0건 · 중복 결제 0건 · 운영 상태 자동 감지</text>
+</svg>

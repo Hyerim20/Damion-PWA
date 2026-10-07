@@ -27,4 +27,5 @@ public class UserService {
         user.updateProfile(request.name(), request.phone(), request.major(), request.grade());
         return UserResponse.from(user);
     }
+
 }

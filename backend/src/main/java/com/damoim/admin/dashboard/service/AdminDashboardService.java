@@ -20,7 +20,7 @@ import java.util.List;
 @Service
 @Transactional(readOnly = true)
 public class AdminDashboardService {
-    private static final List<ParticipationStatus> ACTIVE = List.of(ParticipationStatus.APPLIED, ParticipationStatus.PAID);
+    private static final List<ParticipationStatus> ACTIVE = List.of(ParticipationStatus.APPLIED, ParticipationStatus.PAYMENT_REQUIRED, ParticipationStatus.PAID);
     private final EventRepository eventRepository;
     private final ParticipationRepository participationRepository;
     private final FeePayerRepository feePayerRepository;

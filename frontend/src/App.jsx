@@ -1,3 +1,7 @@
+import SchoolIdentityPage from './pages/user/SchoolIdentityPage'
+import AdminOperationsPage from './pages/admin/AdminOperationsPage'
+import KakaoCallbackPage from './pages/user/KakaoCallbackPage'
+import PaymentHistoryPage from './pages/user/PaymentHistoryPage'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import HomePage from './pages/user/HomePage'
 import EventsPage from './pages/user/EventsPage'
@@ -67,10 +71,13 @@ export default function App(){return <Routes>
   <Route path="/surveys/complete" element={<SurveyCompletePage/>}/>
   <Route path="/surveys/:id" element={<SurveyDetailPage/>}/>
   <Route path="/chatbot" element={<ChatbotPage/>}/>
+  <Route path="/auth/kakao/callback" element={<KakaoCallbackPage/>}/>
+  <Route path="/account/verify" element={<RequireUser><SchoolIdentityPage/></RequireUser>}/>
   <Route path="/login" element={<LoginPage/>}/>
   <Route path="/signup" element={<SignupPage/>}/>
   <Route path="/verify-email" element={<EmailVerifyPage/>}/>
   <Route path="/password-reset" element={<PasswordResetPage/>}/>
+  <Route path="/mypage/payments" element={<RequireUser><PaymentHistoryPage/></RequireUser>}/>
   <Route path="/mypage" element={<RequireUser><MyPage/></RequireUser>}/>
   <Route path="/mypage/applications" element={<RequireUser><MyListPage type="applications"/></RequireUser>}/>
   <Route path="/mypage/cancellations" element={<RequireUser><MyListPage type="cancellations"/></RequireUser>}/>
@@ -83,6 +90,7 @@ export default function App(){return <Routes>
   <Route path="/inquiries/new" element={<RequireUser><InquiryFormPage/></RequireUser>}/>
   <Route path="/inquiries/:conversationId/chat" element={<RequireUser><StudentCouncilChatPage/></RequireUser>}/>
 
+  <Route path="/admin/operations" element={<RequireAdmin><AdminOperationsPage/></RequireAdmin>}/>
   <Route path="/admin/login" element={<AdminLoginPage/>}/>
   <Route path="/admin" element={<RequireAdmin><AdminDashboardPage/></RequireAdmin>}/>
   <Route path="/admin/events" element={<RequireAdmin><AdminEventsPage/></RequireAdmin>}/>

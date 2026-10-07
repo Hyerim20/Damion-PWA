@@ -1,0 +1,85 @@
+# Isolated public demonstration: NO local database mounts and NO seeded accounts.
+name: damoim-public
+services:
+  web:
+    image: damoim-public-web
+    ports:
+      - "127.0.0.1:8091:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+  # Local-only administrator connected to the same DB as the public user site.
+  admin-web:
+    image: damoim-preview-web
+    ports:
+      - "127.0.0.1:8092:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+  backend:
+    image: damoim-preview-backend
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/damoim?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      DB_USERNAME: damoim
+      DB_PASSWORD: ${PREVIEW_DB_PASSWORD:?Required}
+      JWT_SECRET: ${PREVIEW_JWT_SECRET:?Required}
+      REDIS_HOST: redis
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul
+      DEMO_ACCOUNTS: "false"
+      PUBLIC_ADMIN_EMAIL: ${PUBLIC_ADMIN_EMAIL:-}
+      PUBLIC_ADMIN_PASSWORD: ${PUBLIC_ADMIN_PASSWORD:-}
+      QUICK_TUNNEL_ENABLED: "true"
+      EMAIL_DEV_MODE: "false"
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8091}
+      TOSS_CLIENT_KEY: ${TOSS_CLIENT_KEY:-}
+      TOSS_SECRET_KEY: ${TOSS_SECRET_KEY:-}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@example.invalid}
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      LOGGING_LEVEL_ORG_HIBERNATE_SQL: INFO
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: damoim
+      MYSQL_USER: damoim
+      MYSQL_PASSWORD: ${PREVIEW_DB_PASSWORD:?Required}
+      MYSQL_ROOT_PASSWORD: ${PREVIEW_DB_ROOT_PASSWORD:?Required}
+    volumes:
+      - public_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u damoim -D damoim -e 'SELECT 1' >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - public_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://web:80"]
+    depends_on:
+      - web
+    restart: unless-stopped
+volumes:
+  public_mysql:
+  public_redis:

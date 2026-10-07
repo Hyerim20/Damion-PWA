@@ -1,9 +1,15 @@
-import { API_BASE, tokenStore, refreshAccessToken } from './http'
+import { API_BASE, tokenStore, refreshAccessToken, getJson } from './http'
 export function openNotificationStream(onNotification,onError){
+  if(window.location.hostname.endsWith('.trycloudflare.com')){
+    let active=true
+    const timer=setInterval(()=>getJson('/notifications',true).then(items=>{if(active)items.forEach(onNotification)}).catch(onError),15000)
+    return()=>{active=false;clearInterval(timer)}
+  }
   const controller=new AbortController();let stopped=false
   const wait=ms=>new Promise(r=>setTimeout(r,ms))
   const connect=async()=>{
     while(!stopped){
+      if(!tokenStore.access()&&!tokenStore.refresh())break
       try{
         let res=await fetch(`${API_BASE}/notifications/stream`,{headers:{Accept:'text/event-stream',Authorization:`Bearer ${tokenStore.access()}`},signal:controller.signal})
         if(res.status===401&&await refreshAccessToken())res=await fetch(`${API_BASE}/notifications/stream`,{headers:{Accept:'text/event-stream',Authorization:`Bearer ${tokenStore.access()}`},signal:controller.signal})

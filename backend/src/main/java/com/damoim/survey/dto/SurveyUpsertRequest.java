@@ -1,5 +1,6 @@
 package com.damoim.survey.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
@@ -11,5 +12,5 @@ public record SurveyUpsertRequest(
     @NotNull LocalDateTime startAt,
     @NotNull LocalDateTime endAt,
     String status,
-    List<SurveyQuestion> questions
+    List<@Valid SurveyQuestion> questions
 ) {}

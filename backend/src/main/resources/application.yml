@@ -1,4 +1,32 @@
 spring:
+  config:
+    # IntelliJ 실행 위치가 프로젝트 루트이거나 backend 폴더인 경우 모두 .env를 자동으로 읽습니다.
+    import: "optional:file:.env[.properties],optional:file:../.env[.properties]"
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+    consumer:
+      group-id: damoim-notifications
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
   application:
     name: damoim-backend
   datasource:
@@ -22,6 +50,20 @@ server:
   port: ${SERVER_PORT:8080}
 
 damoim:
+  demo-accounts: ${DEMO_ACCOUNTS:true}
+  bootstrap-admin:
+    email: ${PUBLIC_ADMIN_EMAIL:}
+    password: ${PUBLIC_ADMIN_PASSWORD:}
+  quick-tunnel-enabled: ${QUICK_TUNNEL_ENABLED:false}
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8090}
+  toss:
+    client-key: ${TOSS_CLIENT_KEY:}
+    secret-key: ${TOSS_SECRET_KEY:}
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
   jwt:
     # 개발용 기본값입니다. 배포 시 반드시 JWT_SECRET 환경변수로 교체합니다.
     secret: ${JWT_SECRET:damoim-local-development-secret-key-change-before-production-2026}
@@ -30,6 +72,7 @@ damoim:
   email:
     # SMTP API 연결 전 단계: 인증번호를 백엔드 콘솔과 devCode 응답으로 확인합니다.
     dev-mode: ${EMAIL_DEV_MODE:true}
+    from: ${MAIL_FROM:no-reply@example.invalid}
 
 logging:
   level:

@@ -25,4 +25,9 @@ public class AdminParticipationController {
     public ApiResponse<List<AdminParticipationResponse>> cancellations() {
         return ApiResponse.ok(service.cancellations());
     }
+
+    @PostMapping("/{participationId}/allow-reapply")
+    public ApiResponse<AdminParticipationResponse> allowReapply(@PathVariable Long participationId) {
+        return ApiResponse.ok(service.allowReapply(participationId));
+    }
 }

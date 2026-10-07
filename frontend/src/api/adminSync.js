@@ -1,6 +1,10 @@
 import { API_BASE, tokenStore, refreshAccessToken } from './http'
 
 export function openAdminSyncStream(onChange,onError){
+  if(window.location.hostname.endsWith('.trycloudflare.com')){
+    const timer=setInterval(()=>onChange?.({domain:'DASHBOARD'}),15000)
+    return()=>clearInterval(timer)
+  }
   const controller=new AbortController();let stopped=false
   const wait=ms=>new Promise(r=>setTimeout(r,ms))
   const connect=async()=>{

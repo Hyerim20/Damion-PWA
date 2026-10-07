@@ -31,10 +31,12 @@ public class JwtTokenProvider {
         this.refreshExpirationSeconds = refreshExpirationSeconds;
     }
 
-    public String createAccessToken(User user) {
+    public String createAccessToken(User user, String sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
             .subject(String.valueOf(user.getId()))
+            .claim("type", "access")
+            .claim("sid", sessionId)
             .claim("role", user.getRole().name())
             .claim("email", user.getEmail())
             .issuedAt(Date.from(now))
@@ -43,11 +45,12 @@ public class JwtTokenProvider {
             .compact();
     }
 
-    public String createRefreshToken(User user) {
+    public String createRefreshToken(User user, String sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
             .subject(String.valueOf(user.getId()))
             .claim("type", "refresh")
+            .claim("sid", sessionId)
             .issuedAt(Date.from(now))
             .expiration(Date.from(now.plusSeconds(refreshExpirationSeconds)))
             .signWith(key)

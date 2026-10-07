@@ -6,6 +6,7 @@ import './EventCarousel.css'
 
 const money=n=>!n?'무료':`${n.toLocaleString('ko-KR')}원`
 const shortDate=v=>new Intl.DateTimeFormat('ko-KR',{month:'2-digit',day:'2-digit'}).format(new Date(v)).replace(/\. /g,'.').replace(/\.$/,'')
+const lifecycleText=event=>event.status==='ALWAYS'?'상시 진행':event.status==='SCHEDULED'?`신청 시작 ${shortDate(event.applyStartAt)}`:event.status==='CLOSED'?'신청 마감':`신청 마감 ${shortDate(event.applyEndAt)}`
 const imageByTitle={
   'MT':'/assets/home/event-mt.webp',
   '개강파티':'/assets/home/event-party.webp',
@@ -38,7 +39,7 @@ export default function EventCarousel({events=[]}){
                 <div className="event-card__copy"><h3>{event.title}</h3><p>{shortDate(event.startAt)} ~ {shortDate(event.endAt)}</p><small>{event.location}</small></div>
                 <div className="event-price">{event.paidPrice>0?<><span>납부자 {money(event.paidPrice)}</span><b>미납부자 {money(event.unpaidPrice)}</b></>:event.title==='학생회비 납부'?<span>학생회비 납부자만 참여</span>:<span>{money(0)}</span>}</div>
               </div>
-              <footer><span><UsersRound size={13}/> {event.capacity?`정원 ${event.capacity}명`:'상시 신청 가능'}</span><span><Clock3 size={13}/> {event.status==='ALWAYS'?'상시 진행':`신청 마감 ${shortDate(event.applyEndAt)}`}</span></footer>
+              <footer><span><UsersRound size={13}/> {event.capacity?`정원 ${event.capacity}명`:'상시 신청 가능'}</span><span><Clock3 size={13}/> {lifecycleText(event)}</span></footer>
             </Link>
             <button className={`heart ${liked?'heart--active':''}`} onClick={async()=>{try{await toggleFavorite(event.id)}catch(e){alert(e.message)}}} aria-label={liked?'관심 이벤트 취소':'관심 이벤트 등록'}><Heart size={22} fill={liked?'currentColor':'none'}/></button>
           </article>

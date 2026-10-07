@@ -15,10 +15,21 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
     @Bean
+    org.springframework.boot.web.servlet.FilterRegistrationBean<JwtAuthenticationFilter> jwtRegistration(JwtAuthenticationFilter filter) {
+        var bean = new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        bean.setEnabled(false);
+        return bean;
+    }
+
+    @Bean
+    org.springframework.boot.web.servlet.FilterRegistrationBean<com.damoim.traffic.TrafficGate> trafficRegistration(com.damoim.traffic.TrafficGate gate){
+        var bean=new org.springframework.boot.web.servlet.FilterRegistrationBean<>(gate);bean.setEnabled(false);return bean;
+    }
+    @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter, com.damoim.traffic.TrafficGate trafficGate) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
             .cors(Customizer.withDefaults())
@@ -29,12 +40,13 @@ public class SecurityConfig {
                 .requestMatchers("/api/surveys/responses/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/surveys/*/responses").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/events/**", "/api/notices/**", "/api/calendar/**", "/api/surveys/**", "/api/spending/**").permitAll()
-                .requestMatchers("/api/chat/**").authenticated()
+                .requestMatchers("/api/chat/**", "/api/payments/**", "/api/queue/**").authenticated()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/users/**", "/api/favorites/**", "/api/participations/**", "/api/notifications/**").authenticated()
                 .anyRequest().permitAll()
             )
-            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(trafficGate, JwtAuthenticationFilter.class);
         return http.build();
     }
 }

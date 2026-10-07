@@ -5,6 +5,7 @@ import UserPageShell from '../../components/user/UserPageShell'
 import PageTitle from '../../components/common/PageTitle'
 import StatusBadge from '../../components/common/StatusBadge'
 import { useAppState } from '../../state/AppStateContext'
+import { eventStatusLabel,eventStatusTone } from '../../utils/eventStatus'
 import './UserPages.css'
 import './EventsPage.css'
 
@@ -28,7 +29,7 @@ export default function EventsPage(){
         <Link to={`/events/${event.id}`} className="event-list-card__image"><img src={event.imageUrl} alt=""/><span className="event-list-card__badge">{event.badgeLabel}</span></Link>
         <button className={`event-like ${isFavorite(event.id)?'active':''}`} onClick={async()=>{try{await toggleFavorite(event.id)}catch(e){alert(e.message)}}} aria-label="관심 이벤트"><Heart size={20} fill={isFavorite(event.id)?'currentColor':'none'}/></button>
         <Link to={`/events/${event.id}`} className="event-list-card__body">
-          <div className="event-list-card__title"><h3>{event.title}</h3><StatusBadge tone={event.status==='ALWAYS'?'purple':'blue'}>{event.status==='ALWAYS'?'상시 진행':'신청 가능'}</StatusBadge></div>
+          <div className="event-list-card__title"><h3>{event.title}</h3><StatusBadge tone={eventStatusTone(event.status)}>{eventStatusLabel(event.status)}</StatusBadge></div>
           <p>{event.summary}</p>
           <div className="event-list-card__meta"><span><MapPin size={13}/>{event.location}</span><span><Users size={13}/>{event.capacity?`${event.appliedCount}/${event.capacity}명`:'제한 없음'}</span><span><Clock3 size={13}/>신청 마감 {new Date(event.applyEndAt).toLocaleDateString('ko-KR')}</span></div>
           <div className="event-list-card__price">{event.paidPrice||event.unpaidPrice?<><span>납부자 <b>{event.paidPrice.toLocaleString()}원</b></span><span>미납부자 <b className="red-highlight">{event.unpaidPrice.toLocaleString()}원</b></span></>:<strong>무료</strong>}</div>

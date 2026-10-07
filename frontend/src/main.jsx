@@ -15,3 +15,16 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 )
+
+// Refresh already-controlled pages when a newly deployed PWA worker takes over.
+if ('serviceWorker' in navigator) {
+  let controlled = Boolean(navigator.serviceWorker.controller)
+  let reloading = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (controlled && !reloading) {
+      reloading = true
+      window.location.reload()
+    }
+    controlled = true
+  })
+}

@@ -1,5 +1,15 @@
 # DAMOIM Server Stage 3–5
 
+로컬/외부 데모 실행과 키 설정: [DEPLOYMENT_PREVIEW.md](DEPLOYMENT_PREVIEW.md).
+
+결제 안정성, 트래픽 대응, Kafka 선택 구조와 발표 포인트: [CAPSTONE_ARCHITECTURE.md](CAPSTONE_ARCHITECTURE.md).
+
+Notion 제출용 프로젝트 정리: [NOTION_PROJECT_STATUS.md](NOTION_PROJECT_STATUS.md).
+
+시스템 구성도: [docs/presentation/damoim-architecture.png](docs/presentation/damoim-architecture.png).
+
+UX/UI 콘셉트 시안: [docs/design/damoim-concept.png](docs/design/damoim-concept.png).
+
 이 버전은 Stage 2 관리자 CRUD를 기반으로 실시간 학생회 상담(WebSocket/STOMP), 사용자 실시간 알림(SSE), 설문 응답 MySQL 저장, Redis 이벤트 신청 분산락을 추가한 통합본입니다.
 
 자세한 변경사항은 `STAGE3_5_REALTIME_SERVER.md`, 다음 단계는 `NEXT_STAGE.md`를 확인하세요.

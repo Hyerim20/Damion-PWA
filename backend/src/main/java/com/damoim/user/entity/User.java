@@ -96,6 +96,10 @@ public class User {
         this.identityVerified = true;
     }
 
+    public void completeSchoolIdentity(String email,String name,String studentId,String phone,String major,String grade){this.email=email;this.name=name;this.studentId=studentId;this.phone=phone;this.major=major;this.grade=grade;this.identityVerified=true;}
+    public void linkKakao(String id){this.socialType=SocialType.KAKAO;this.socialId=id;}
+
+
     public Long getId() { return id; }
     public String getEmail() { return email; }
     public String getPassword() { return password; }

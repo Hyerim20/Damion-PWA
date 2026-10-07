@@ -46,7 +46,10 @@ public class DemoDataInitializer {
                                ParticipationRepository participationRepository,
                                FavoriteRepository favoriteRepository,
                                NotificationRepository notificationRepository,
-                               PasswordEncoder passwordEncoder) {
+                               PasswordEncoder passwordEncoder,
+                               @org.springframework.beans.factory.annotation.Value("${damoim.demo-accounts:true}") boolean demoAccounts,
+                               @org.springframework.beans.factory.annotation.Value("${damoim.bootstrap-admin.email:}") String bootstrapAdminEmail,
+                               @org.springframework.beans.factory.annotation.Value("${damoim.bootstrap-admin.password:}") String bootstrapAdminPassword) {
         return args -> {
             LocalDateTime now = LocalDateTime.now();
             if (eventRepository.count() == 0) {
@@ -115,6 +118,31 @@ public class DemoDataInitializer {
                 spendingRepository.save(new SpendingItem(now.minusDays(12), "회비", "2학기 학생회비 수납", 3540000, 0, false));
             }
 
+            // Keep every registered student visible in the admin member list, including accounts created before this version.
+            userRepository.findAll().stream()
+                .filter(user -> user.getRole() == UserRole.STUDENT)
+                .forEach(user -> feePayerRepository.findFirstByStudentIdAndNameAndPhone(
+                    user.getStudentId(), user.getName(), user.getPhone()
+                ).orElseGet(() -> feePayerRepository.save(new FeePayer(
+                    user.getStudentId(), user.getName(), user.getPhone(), user.isFeePaid(), user.isIdentityVerified()
+                ))));
+
+            // The public database has no demo users. An administrator is created only when an explicit password is supplied.
+            if (bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank()
+                && bootstrapAdminPassword != null && !bootstrapAdminPassword.isBlank()) {
+                String normalizedEmail = bootstrapAdminEmail.trim().toLowerCase();
+                userRepository.findByEmail(normalizedEmail)
+                    .map(existing -> {
+                        existing.resetDevelopmentLogin(passwordEncoder.encode(bootstrapAdminPassword), UserRole.ADMIN);
+                        return userRepository.save(existing);
+                    })
+                    .orElseGet(() -> userRepository.save(new User(
+                        normalizedEmail, passwordEncoder.encode(bootstrapAdminPassword), "관리자", "ADMIN-PUBLIC",
+                        "010-0000-0000", "학생회", "관리자", UserRole.ADMIN, true, true
+                    )));
+            }
+
+            if(!demoAccounts)return;
             User student=userRepository.findByEmail("damoim@seoultech.ac.kr")
                 .map(existing -> {
                     existing.resetDevelopmentLogin(passwordEncoder.encode("damoim1234"), UserRole.STUDENT);

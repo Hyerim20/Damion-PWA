@@ -5,6 +5,7 @@ export const adminServerApi={
   events:()=>getJson('/admin/events',true),
   participations:(eventId=null)=>getJson(`/admin/participations${eventId?`?eventId=${eventId}`:''}`,true),
   cancellations:()=>getJson('/admin/participations/cancellations',true),
+  allowReapply:id=>postJson(`/admin/participations/${id}/allow-reapply`,{},true),
 
   feePayers:()=>getJson('/admin/fee-payers',true),
   updateFeePayer:(id,data)=>patchJson(`/admin/fee-payers/${id}`,data,true),

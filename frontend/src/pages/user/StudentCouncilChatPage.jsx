@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Headphones, Send, UserRound, ShieldCheck, Wifi, WifiOff } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Headphones, Send, UserRound, Wifi, WifiOff, MessageCirclePlus } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import UserPageShell from '../../components/user/UserPageShell'
 import PageTitle from '../../components/common/PageTitle'
 import { useAppState } from '../../state/AppStateContext'
@@ -29,12 +29,14 @@ function resolveViewerRole(message,viewerId){
 
 export default function StudentCouncilChatPage(){
   const {conversationId}=useParams()
-  const {conversations,session}=useAppState()
+  const navigate=useNavigate()
+  const {conversations,session,escalateToHuman}=useAppState()
   const [input,setInput]=useState('')
   const [serverConversation,setServerConversation]=useState(null)
   const [connected,setConnected]=useState(false)
   const [error,setError]=useState('')
   const [sending,setSending]=useState(false)
+  const [startingNew,setStartingNew]=useState(false)
   const socketRef=useRef(null)
   const sendTimeoutRef=useRef(null)
   const bottomRef=useRef(null)
@@ -99,6 +101,19 @@ export default function StudentCouncilChatPage(){
     }
   }
 
+  const startNewConversation=async()=>{
+    if(startingNew)return
+    setStartingNew(true)
+    setError('')
+    try{
+      const id=await escalateToHuman(conversation.sourceBotConversationId)
+      navigate(`/inquiries/${id}/chat`,{replace:true})
+    }catch(e){
+      setError(e.message)
+      setStartingNew(false)
+    }
+  }
+
   return <UserPageShell compact>
     <PageTitle title="학생회 상담" description="학생회 담당자와 WebSocket으로 실시간 상담합니다." backTo="/chatbot" action={<Link className="secondary-btn" to="/mypage/chat-history">상담 내역</Link>}/>
     <div className="chat-layout content-card student-council-chat">
@@ -125,10 +140,13 @@ export default function StudentCouncilChatPage(){
         })}
         <div ref={bottomRef}/>
       </div>
-      <div className="chat-input">
-        <input value={input} disabled={conversation.status==='CLOSED'||sending} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)send()}} placeholder={conversation.status==='CLOSED'?'종료된 상담입니다.':sending?'메시지를 전송하고 있습니다...':'학생회에 메시지를 입력하세요...'}/>
-        <button onClick={send} disabled={conversation.status==='CLOSED'||sending||!input.trim()} aria-label="메시지 보내기"><Send size={18}/></button>
-      </div>
+      {conversation.status==='CLOSED'?<div className="closed-chat-action" role="status">
+        <div><strong>이 상담은 종료되었습니다.</strong><p>이전 상담 내용은 기록으로 보관됩니다. 추가 문의는 새 상담으로 이어가 주세요.</p></div>
+        <button className="primary-btn" onClick={startNewConversation} disabled={startingNew}><MessageCirclePlus size={17}/>{startingNew?'새 상담을 여는 중...':'다시 학생회 연결'}</button>
+      </div>:<div className="chat-input">
+        <input value={input} disabled={sending} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing)send()}} placeholder={sending?'메시지를 전송하고 있습니다...':'학생회에 메시지를 입력하세요...'}/>
+        <button onClick={send} disabled={sending||!input.trim()} aria-label="메시지 보내기"><Send size={18}/></button>
+      </div>}
     </div>
   </UserPageShell>
 }

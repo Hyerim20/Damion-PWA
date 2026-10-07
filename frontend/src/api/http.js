@@ -1,4 +1,4 @@
-export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api'
+export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
 const ACCESS_KEY='damoim.access-token'
 const REFRESH_KEY='damoim.refresh-token'
 
@@ -22,16 +22,26 @@ export function accessTokenNeedsRefresh(skewSeconds=30){
   const token=tokenStore.access();if(!token)return true
   try{let raw=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');while(raw.length%4)raw+='=';const payload=JSON.parse(atob(raw));return !payload.exp||payload.exp*1000<=Date.now()+skewSeconds*1000}catch{return true}
 }
-export async function refreshAccessToken(){
+export function expireSession(){
+  tokenStore.clear()
+  window.dispatchEvent(new Event('damoim:session-expired'))
+}
+let refreshInFlight=null
+export function refreshAccessToken(){
+  if(refreshInFlight)return refreshInFlight
   const refreshToken=tokenStore.refresh()
-  if(!refreshToken)return false
-  try{
+  if(!refreshToken){expireSession();return Promise.resolve(false)}
+  refreshInFlight=(async()=>{
     const response=await fetch(`${API_BASE}/auth/reissue`,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({refreshToken})})
+    if([400,401,403].includes(response.status)){expireSession();return false}
+    // Network/server failures must not destroy an otherwise valid session.
     const data=await parse(response);tokenStore.set(data);return true
-  }catch{tokenStore.clear();return false}
+  })().finally(()=>{refreshInFlight=null})
+  return refreshInFlight
 }
 
 export async function request(path,{method='GET',body,headers={},auth=false,retry=true}={}){
+  if(auth&&accessTokenNeedsRefresh()&&!await refreshAccessToken())throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.')
   const token=tokenStore.access()
   const finalHeaders={Accept:'application/json',...headers}
   if(auth&&token)finalHeaders.Authorization=`Bearer ${token}`
@@ -40,9 +50,13 @@ export async function request(path,{method='GET',body,headers={},auth=false,retr
   try{
     response=await fetch(`${API_BASE}${path}`,{method,headers:finalHeaders,body:body===undefined?undefined:body instanceof FormData?body:JSON.stringify(body)})
   }catch(error){
-    throw new Error(`백엔드 서버에 연결할 수 없습니다. Spring Boot(8080) 실행 여부와 프론트 주소를 확인해 주세요. (${error.message})`)
+    const localDevelopment=['localhost','127.0.0.1'].includes(window.location.hostname)
+    throw new Error(localDevelopment
+      ? '백엔드 서버에 연결할 수 없습니다. Spring Boot가 8080 포트에서 실행 중인지 확인해 주세요.'
+      : '현재 다모임 서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.')
   }
   if((response.status===401)&&auth&&retry&&await refreshAccessToken())return request(path,{method,body,headers,auth,retry:false})
+  if(response.status===401&&auth){expireSession();throw new Error('로그인이 만료되었습니다. 다시 로그인해 주세요.')}
   return parse(response)
 }
 

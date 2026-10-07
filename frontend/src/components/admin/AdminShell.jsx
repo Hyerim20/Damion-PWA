@@ -5,6 +5,7 @@ import { useAppState } from '../../state/AppStateContext'
 import './AdminShell.css'
 
 const nav=[
+  ['/admin/operations',BarChart3,'서비스 운영 현황'],
   ['/admin',LayoutDashboard,'대시보드'],
   ['/admin/events',ClipboardList,'이벤트 관리'],
   ['/admin/calendar',CalendarDays,'일정 캘린더'],
@@ -43,6 +44,7 @@ export default function AdminShell({children,title}){
   const location=useLocation()
   const ref=useRef(null)
   const unread=adminNotifications.filter(n=>!n.read)
+  const publicDatabaseAdmin=window.location.port==='8092'
 
   useEffect(()=>{
     const fn=e=>{if(ref.current&&!ref.current.contains(e.target))setAlertsOpen(false)}
@@ -76,7 +78,7 @@ export default function AdminShell({children,title}){
 
     <div className="admin-workspace">
       <header className="admin-topbar">
-        <div><button className="admin-menu-btn" onClick={toggleMenu} aria-label={menuOpen?'관리자 메뉴 닫기':'관리자 메뉴 열기'} aria-expanded={menuOpen}><Menu size={21}/></button><h1>{title??'다모임 관리자'}</h1></div>
+        <div><button className="admin-menu-btn" onClick={toggleMenu} aria-label={menuOpen?'관리자 메뉴 닫기':'관리자 메뉴 열기'} aria-expanded={menuOpen}><Menu size={21}/></button><h1>{title??'다모임 관리자'}</h1>{publicDatabaseAdmin&&<span className="admin-env-badge">공개 사이트 DB</span>}</div>
         <div ref={ref} className="admin-topbar-actions">
           <div className="admin-alert-wrap">
             <button className="admin-icon-btn" onClick={()=>setAlertsOpen(v=>!v)} aria-label="관리자 알림"><Bell size={20}/>{unread.length>0&&<i/>}</button>

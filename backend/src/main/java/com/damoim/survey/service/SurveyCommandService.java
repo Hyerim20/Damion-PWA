@@ -48,8 +48,13 @@ public class SurveyCommandService {
         }
     }
 
+    private void validatePeriod(SurveyUpsertRequest r) {
+        if (!r.endAt().isAfter(r.startAt())) throw new IllegalArgumentException("설문 마감은 시작 시각보다 늦어야 합니다.");
+    }
+
     @Transactional
     public Survey create(SurveyUpsertRequest r) {
+        validatePeriod(r);
         Survey survey = repository.save(new Survey(r.title(), r.subtitle(), r.startAt(), r.endAt(), r.status() == null ? "OPEN" : r.status(), 0, json(r)));
         calendarCommandService.syncSurvey(survey);
         userRepository.findAll().stream().filter(u -> u.getRole() == UserRole.STUDENT).forEach(u ->
@@ -60,6 +65,7 @@ public class SurveyCommandService {
 
     @Transactional
     public Survey update(Long id, SurveyUpsertRequest r) {
+        validatePeriod(r);
         Survey survey = repository.findById(id).orElseThrow(() -> new IllegalArgumentException("설문을 찾을 수 없습니다."));
         survey.update(r.title(), r.subtitle(), r.startAt(), r.endAt(), r.status() == null ? survey.getStatus() : r.status(), json(r));
         calendarCommandService.syncSurvey(survey);

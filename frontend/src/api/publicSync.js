@@ -1,6 +1,10 @@
 import { API_BASE } from './http'
 
 export function openPublicSyncStream(onChange,onError){
+  if(window.location.hostname.endsWith('.trycloudflare.com')){
+    const timer=setInterval(()=>['EVENT','NOTICE','SURVEY','CALENDAR','SPENDING'].forEach(domain=>onChange?.({domain})),15000)
+    return()=>clearInterval(timer)
+  }
   const controller=new AbortController();let stopped=false
   const wait=ms=>new Promise(r=>setTimeout(r,ms))
   const connect=async()=>{
