@@ -97,6 +97,7 @@ public class User {
     }
 
     public void completeSchoolIdentity(String email,String name,String studentId,String phone,String major,String grade){this.email=email;this.name=name;this.studentId=studentId;this.phone=phone;this.major=major;this.grade=grade;this.identityVerified=true;}
+    public void completeRosterIdentity(String name,String studentId,String phone,String major,String grade,boolean feePaid){this.name=name;this.studentId=studentId;this.phone=phone;this.major=major;this.grade=grade;this.feePaid=feePaid;this.identityVerified=true;}
     public void linkKakao(String id){this.socialType=SocialType.KAKAO;this.socialId=id;}
 
 

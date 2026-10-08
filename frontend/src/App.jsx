@@ -19,9 +19,6 @@ import SurveyDetailPage from './pages/user/SurveyDetailPage'
 import SurveyCompletePage from './pages/user/SurveyCompletePage'
 import ChatbotPage from './pages/user/ChatbotPage'
 import LoginPage from './pages/user/LoginPage'
-import SignupPage from './pages/user/SignupPage'
-import EmailVerifyPage from './pages/user/EmailVerifyPage'
-import PasswordResetPage from './pages/user/PasswordResetPage'
 import MyPage from './pages/user/MyPage'
 import MyListPage from './pages/user/MyListPage'
 import ProfileEditPage from './pages/user/ProfileEditPage'
@@ -74,9 +71,9 @@ export default function App(){return <Routes>
   <Route path="/auth/kakao/callback" element={<KakaoCallbackPage/>}/>
   <Route path="/account/verify" element={<RequireUser allowUnverified><SchoolIdentityPage/></RequireUser>}/>
   <Route path="/login" element={<LoginPage/>}/>
-  <Route path="/signup" element={<SignupPage/>}/>
-  <Route path="/verify-email" element={<EmailVerifyPage/>}/>
-  <Route path="/password-reset" element={<PasswordResetPage/>}/>
+  <Route path="/signup" element={<Navigate to="/login" replace/>}/>
+  <Route path="/verify-email" element={<Navigate to="/login" replace/>}/>
+  <Route path="/password-reset" element={<Navigate to="/login" replace/>}/>
   <Route path="/mypage/payments" element={<RequireUser><PaymentHistoryPage/></RequireUser>}/>
   <Route path="/mypage" element={<RequireUser><MyPage/></RequireUser>}/>
   <Route path="/mypage/applications" element={<RequireUser><MyListPage type="applications"/></RequireUser>}/>

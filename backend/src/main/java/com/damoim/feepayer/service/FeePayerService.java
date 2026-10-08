@@ -7,6 +7,7 @@ import com.damoim.notification.entity.NotificationType;
 import com.damoim.notification.service.NotificationService;
 import com.damoim.sync.event.AdminDataChangedEvent;
 import com.damoim.sync.event.SyncDomain;
+import com.damoim.user.entity.UserRole;
 import com.damoim.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
@@ -43,10 +44,11 @@ public class FeePayerService {
         userRepository.findByStudentId(row.getStudentId()).filter(user -> sameIdentity(user.getName(), user.getPhone(), row))
             .ifPresent(user -> {
                 user.updateFeeStatus(paid);
+                user.updateIdentityVerified(verified);
                 notificationService.create(
                     user,
-                    "학생회비 납부 상태가 변경되었습니다.",
-                    "현재 상태: " + (paid ? "납부자" : "미납부자"),
+                    "회비/인증 상태가 변경되었습니다.",
+                    "현재 상태: " + (paid ? "납부자" : "미납부자") + " · " + (verified ? "인증완료" : "미인증"),
                     NotificationType.FEE,
                     "/mypage"
                 );
@@ -89,17 +91,23 @@ public class FeePayerService {
         repository.deleteAllInBatch();
         repository.saveAll(rows);
 
-        userRepository.findAll().forEach(user -> user.updateFeeStatus(false));
+        userRepository.findAll().stream()
+            .filter(u -> u.getRole() == UserRole.STUDENT)
+            .forEach(u -> {
+                u.updateFeeStatus(false);
+                u.updateIdentityVerified(false);
+            });
 
         for (FeePayer row : rows) {
             var user=userRepository.findByStudentId(row.getStudentId()).filter(u -> sameIdentity(u.getName(), u.getPhone(), row));
             if(user.isPresent()) {
                 user.get().updateFeeStatus(row.isPaid());
+                user.get().updateIdentityVerified(true);
                 matched++;
                 notificationService.create(
                     user.get(),
                     "학생회비 명단이 갱신되었습니다.",
-                    "현재 상태: " + (row.isPaid() ? "납부자" : "미납부자"),
+                    "현재 상태: " + (row.isPaid() ? "납부자" : "미납부자") + " · 인증완료",
                     NotificationType.FEE,
                     "/mypage"
                 );
