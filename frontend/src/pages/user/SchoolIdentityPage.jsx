@@ -23,7 +23,7 @@ export default function SchoolIdentityPage(){
    <h1>학생 명단 자동 인증</h1>
    <p>카카오에서 제공된 이름은 자동으로 입력됩니다. 학번·학년 등 학생 정보를 확인해 주세요.</p>
    <div className="auth-login-notice">관리자 승인을 기다릴 필요 없이 학번·이름·전화번호가 일치하면 바로 인증됩니다.</div>
-   <button type="button" className="secondary-btn wide-btn" disabled={busy} onClick={async()=>{await logout();navigate('/login',{replace:true})}}>김다모 계정에서 나가기 · 다른 계정으로 로그인</button>
+   <button type="button" className="secondary-btn wide-btn" disabled={busy} onClick={async()=>{await logout();navigate('/login',{replace:true})}}>현재 계정에서 나가기 · 다른 계정으로 로그인</button>
    {Object.entries(fields).map(([key,label])=><label className="form-field" key={key}>
     {label}{['major','grade'].includes(key)&&<small>선택</small>}
     <input value={form[key]} onChange={event=>setForm({...form,[key]:event.target.value})} placeholder={key==='phone'?'010-0000-0000':''}/>

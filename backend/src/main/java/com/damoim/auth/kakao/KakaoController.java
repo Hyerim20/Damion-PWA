@@ -72,8 +72,16 @@ public class KakaoController {
      if(!availableName.isBlank())user.updateProfile(availableName,user.getPhone(),user.getMajor(),user.getGrade());
      return user.getId();
     }
-    String loginEmail=!kakaoEmail.isBlank()&&!users.existsByEmail(kakaoEmail)?kakaoEmail:"kakao-"+socialId+"@social.invalid";
-    User u=new User(loginEmail,null,kakaoName,"kakao:"+socialId,"","","",UserRole.STUDENT,false,false);
+    String suffix=UUID.randomUUID().toString().substring(0,8);
+    String fallbackEmail="kakao-"+socialId+"@social.invalid";
+    String loginEmail=!kakaoEmail.isBlank()&&!users.existsByEmail(kakaoEmail)
+     ?kakaoEmail
+     :(!users.existsByEmail(fallbackEmail)?fallbackEmail:"kakao-"+socialId+"-"+suffix+"@social.invalid");
+    String fallbackStudentId="kakao:"+socialId;
+    String provisionalStudentId=!users.existsByStudentId(fallbackStudentId)
+     ?fallbackStudentId
+     :fallbackStudentId+":"+suffix;
+    User u=new User(loginEmail,null,kakaoName,provisionalStudentId,"","","",UserRole.STUDENT,false,false);
     u.linkKakao(socialId);return users.save(u).getId();
    });
    String ticket=UUID.randomUUID().toString();redis.opsForValue().set("oauth:ticket:"+ticket,uid+":"+binding,Duration.ofSeconds(60));
