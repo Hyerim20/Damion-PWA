@@ -19,9 +19,6 @@ import SurveyDetailPage from './pages/user/SurveyDetailPage'
 import SurveyCompletePage from './pages/user/SurveyCompletePage'
 import ChatbotPage from './pages/user/ChatbotPage'
 import LoginPage from './pages/user/LoginPage'
-import SignupPage from './pages/user/SignupPage'
-import EmailVerifyPage from './pages/user/EmailVerifyPage'
-import PasswordResetPage from './pages/user/PasswordResetPage'
 import MyPage from './pages/user/MyPage'
 import MyListPage from './pages/user/MyListPage'
 import ProfileEditPage from './pages/user/ProfileEditPage'
@@ -54,8 +51,8 @@ import RequireUser from './components/user/RequireUser'
 
 export default function App(){return <Routes>
   <Route path="/" element={<HomePage/>}/>
-  <Route path="/events" element={<EventsPage/>}/>
-  <Route path="/events/:id" element={<EventDetailPage/>}/>
+  <Route path="/events" element={<RequireUser><EventsPage/></RequireUser>}/>
+  <Route path="/events/:id" element={<RequireUser><EventDetailPage/></RequireUser>}/>
   <Route path="/events/:id/apply" element={<RequireUser><ApplyConfirmPage/></RequireUser>}/>
   <Route path="/payments/:eventId" element={<RequireUser><PaymentPage/></RequireUser>}/>
   <Route path="/payments/success" element={<RequireUser><PaymentResultPage success/></RequireUser>}/>
@@ -63,20 +60,20 @@ export default function App(){return <Routes>
   <Route path="/refund/preview" element={<RequireUser><RefundFlowPage step={1}/></RequireUser>}/>
   <Route path="/refund/confirm" element={<RequireUser><RefundFlowPage step={2}/></RequireUser>}/>
   <Route path="/refund/complete" element={<RequireUser><RefundFlowPage step={3}/></RequireUser>}/>
-  <Route path="/calendar" element={<CalendarPage/>}/>
-  <Route path="/notices" element={<NoticesPage/>}/>
-  <Route path="/notices/:id" element={<NoticeDetailPage/>}/>
-  <Route path="/spending" element={<SpendingPage/>}/>
-  <Route path="/surveys" element={<SurveysPage/>}/>
-  <Route path="/surveys/complete" element={<SurveyCompletePage/>}/>
-  <Route path="/surveys/:id" element={<SurveyDetailPage/>}/>
+  <Route path="/calendar" element={<RequireUser><CalendarPage/></RequireUser>}/>
+  <Route path="/notices" element={<RequireUser><NoticesPage/></RequireUser>}/>
+  <Route path="/notices/:id" element={<RequireUser><NoticeDetailPage/></RequireUser>}/>
+  <Route path="/spending" element={<RequireUser><SpendingPage/></RequireUser>}/>
+  <Route path="/surveys" element={<RequireUser><SurveysPage/></RequireUser>}/>
+  <Route path="/surveys/complete" element={<RequireUser><SurveyCompletePage/></RequireUser>}/>
+  <Route path="/surveys/:id" element={<RequireUser><SurveyDetailPage/></RequireUser>}/>
   <Route path="/chatbot" element={<RequireUser><ChatbotPage/></RequireUser>}/>
   <Route path="/auth/kakao/callback" element={<KakaoCallbackPage/>}/>
-  <Route path="/account/verify" element={<RequireUser><SchoolIdentityPage/></RequireUser>}/>
+  <Route path="/account/verify" element={<RequireUser allowUnverified><SchoolIdentityPage/></RequireUser>}/>
   <Route path="/login" element={<LoginPage/>}/>
-  <Route path="/signup" element={<SignupPage/>}/>
-  <Route path="/verify-email" element={<EmailVerifyPage/>}/>
-  <Route path="/password-reset" element={<PasswordResetPage/>}/>
+  <Route path="/signup" element={<Navigate to="/login" replace/>}/>
+  <Route path="/verify-email" element={<Navigate to="/login" replace/>}/>
+  <Route path="/password-reset" element={<Navigate to="/login" replace/>}/>
   <Route path="/mypage/payments" element={<RequireUser><PaymentHistoryPage/></RequireUser>}/>
   <Route path="/mypage" element={<RequireUser><MyPage/></RequireUser>}/>
   <Route path="/mypage/applications" element={<RequireUser><MyListPage type="applications"/></RequireUser>}/>

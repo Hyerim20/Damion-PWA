@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation,useNavigate } from 'react-router-dom'
 import UserPageShell from '../../components/user/UserPageShell'
 import { postJson,tokenStore } from '../../api/http'
 import { useAppState } from '../../state/AppStateContext'
 export default function SchoolIdentityPage(){
  const [form,setForm]=useState({name:'',studentId:'',phone:'',major:'',grade:''}),[message,setMessage]=useState(''),[busy,setBusy]=useState(false)
- const {refreshMe}=useAppState();const navigate=useNavigate()
+ const {refreshMe}=useAppState();const navigate=useNavigate();const location=useLocation()
  const perform=async fn=>{setBusy(true);try{await fn()}catch(e){setMessage(e.message)}finally{setBusy(false)}}
- const finishPath=()=>{const saved=sessionStorage.getItem('damoim.oauth.returnTo');sessionStorage.removeItem('damoim.oauth.returnTo');return saved?.startsWith('/')&&!saved.startsWith('//')?saved:'/mypage'}
+ const finishPath=()=>{const saved=sessionStorage.getItem('damoim.oauth.returnTo')??location.state?.from;sessionStorage.removeItem('damoim.oauth.returnTo');return saved?.startsWith('/')&&!saved.startsWith('//')?saved:'/mypage'}
  const requiredReady=form.name.trim()&&form.studentId.trim()&&form.phone.trim()
  const submit=()=>perform(async()=>{
   const data=await postJson('/users/school-identity',form,true)
