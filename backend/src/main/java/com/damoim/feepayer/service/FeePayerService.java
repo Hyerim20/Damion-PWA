@@ -41,7 +41,7 @@ public class FeePayerService {
     public FeePayer updateStatus(Long id, boolean paid, boolean verified) {
         FeePayer row = repository.findById(id).orElseThrow(() -> new IllegalArgumentException("회비 명단 항목을 찾을 수 없습니다."));
         row.updateStatus(paid, verified);
-        userRepository.findByStudentIdAndNameAndPhone(row.getStudentId(), row.getName(), row.getPhone())
+        userRepository.findByStudentId(row.getStudentId()).filter(user -> sameIdentity(user.getName(), user.getPhone(), row))
             .ifPresent(user -> {
                 user.updateFeeStatus(paid);
                 user.updateIdentityVerified(verified);
@@ -99,7 +99,7 @@ public class FeePayerService {
             });
 
         for (FeePayer row : rows) {
-            var user=userRepository.findByStudentIdAndNameAndPhone(row.getStudentId(),row.getName(),row.getPhone());
+            var user=userRepository.findByStudentId(row.getStudentId()).filter(u -> sameIdentity(u.getName(), u.getPhone(), row));
             if(user.isPresent()) {
                 user.get().updateFeeStatus(row.isPaid());
                 user.get().updateIdentityVerified(true);
@@ -129,4 +129,11 @@ public class FeePayerService {
         }
         return -1;
     }
+
+    private boolean sameIdentity(String name, String phone, FeePayer row) {
+        return row.getName().trim().equals(name == null ? "" : name.trim())
+            && digits(row.getPhone()).equals(digits(phone));
+    }
+
+    private String digits(String value) { return value == null ? "" : value.replaceAll("[^0-9]", ""); }
 }

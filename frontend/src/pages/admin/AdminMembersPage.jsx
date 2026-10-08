@@ -67,7 +67,7 @@ export default function AdminMembersPage() {
 
     <section className="admin-section-card" style={{ marginTop: 10 }}>
       <div className="admin-section-card__head">
-        <h2>회비 납부자 명단 CSV 업로드</h2>
+        <h2>재학생 · 회비 통합 명단 CSV 업로드</h2>
         <button className="admin-secondary" onClick={() => downloadCsv(adminMembers)}><Download size={12}/> 현재 명단 다운로드</button>
       </div>
       <div className="admin-section-card__body">
@@ -77,7 +77,7 @@ export default function AdminMembersPage() {
           onDrop={e => { e.preventDefault(); processFile(e.dataTransfer.files?.[0]) }}>
           <UploadCloud size={28}/>
           <strong>CSV 파일을 드래그하거나 파일을 선택하세요.</strong>
-          <p>필수 컬럼: 학번, 이름, 전화번호, 납부 · 납부 값 y=납부자 / n=미납부자</p>
+          <p>재학생 전체를 포함해 주세요. 필수 컬럼: 학번, 이름, 전화번호, 납부 · y=납부자 / n=미납부자</p>
           <button className="admin-primary" onClick={() => input.current?.click()}>파일 선택</button>
         </div>
         {error && <div className="admin-error-message" style={{ marginTop: 10 }}>{error}</div>}
@@ -91,7 +91,7 @@ export default function AdminMembersPage() {
     </section>
 
     <section className="admin-section-card" style={{ marginTop: 10 }}>
-      <div className="admin-section-card__head"><h2>회원 명단</h2><span className="section-subtitle">업로드 결과가 사용자 마이페이지 납부 상태에도 반영됩니다.</span></div>
+      <div className="admin-section-card__head"><h2>학생 인증 명단</h2><span className="section-subtitle">카카오 최초 로그인 시 자동 인증되며, 납부 상태도 마이페이지에 반영됩니다.</span></div>
       <div className="admin-section-card__body admin-table-wrap">
         <table className="admin-table">
           <thead><tr><th>이름</th><th>학번</th><th>전화번호</th><th>납부 상태</th><th>인증 상태</th><th>관리</th></tr></thead>
