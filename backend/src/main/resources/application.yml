@@ -64,6 +64,7 @@ damoim:
   kakao:
     client-id: ${KAKAO_CLIENT_ID:}
     client-secret: ${KAKAO_CLIENT_SECRET:}
+    javascript-key: ${KAKAO_JAVASCRIPT_KEY:}
   jwt:
     # 개발용 기본값입니다. 배포 시 반드시 JWT_SECRET 환경변수로 교체합니다.
     secret: ${JWT_SECRET:damoim-local-development-secret-key-change-before-production-2026}
