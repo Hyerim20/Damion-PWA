@@ -228,9 +228,10 @@ export function AppStateProvider({children}){
 
   const ensureBotConversation=()=>{let id=state.activeBotConversationId;if(id&&state.conversations.some(c=>c.id===id))return id;id=`bot-${nextId()}`;update(prev=>({...prev,activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',topic:'welcome',title:'무엇을 도와드릴까요?',text:CHATBOT_WELCOME,createdAt:nowLabel()}]},...prev.conversations]}));return id}
   const sendBotMessage=(conversationId,text)=>{
+    const current=stateRef.current
+    if(!current.session.loggedIn)throw new Error('AI 챗봇은 로그인 후 이용할 수 있습니다.')
     const q=text.trim();if(!q)return
     const id=conversationId||ensureBotConversation()
-    const current=stateRef.current
     const currentConversation=current.conversations.find(c=>String(c.id)===String(id))
     const recentMessages=(currentConversation?.messages??[]).slice(-4)
     const previousTopic=[...recentMessages].reverse().find(message=>message.role==='assistant'&&message.topic)?.topic

@@ -70,7 +70,7 @@ export default function App(){return <Routes>
   <Route path="/surveys" element={<SurveysPage/>}/>
   <Route path="/surveys/complete" element={<SurveyCompletePage/>}/>
   <Route path="/surveys/:id" element={<SurveyDetailPage/>}/>
-  <Route path="/chatbot" element={<ChatbotPage/>}/>
+  <Route path="/chatbot" element={<RequireUser><ChatbotPage/></RequireUser>}/>
   <Route path="/auth/kakao/callback" element={<KakaoCallbackPage/>}/>
   <Route path="/account/verify" element={<RequireUser><SchoolIdentityPage/></RequireUser>}/>
   <Route path="/login" element={<LoginPage/>}/>

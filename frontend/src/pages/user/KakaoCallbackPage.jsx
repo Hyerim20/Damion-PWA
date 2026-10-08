@@ -10,7 +10,7 @@ export default function KakaoCallbackPage(){
   if(!ticket){setError('로그인 정보가 없습니다. 다시 시도해 주세요.');return}
   if(!exchanges.has(ticket))exchanges.set(ticket,postJson('/auth/kakao/exchange',{ticket}))
   let active=true
-  exchanges.get(ticket).then(async data=>{if(!active)return;tokenStore.set(data);await refreshMe();navigate(data.user.identityVerified?'/mypage':'/account/verify',{replace:true})}).catch(e=>{if(active)setError(e.message)})
+  exchanges.get(ticket).then(async data=>{if(!active)return;tokenStore.set(data);await refreshMe();const saved=sessionStorage.getItem('damoim.oauth.returnTo');const returnTo=saved?.startsWith('/')&&!saved.startsWith('//')?saved:'/mypage';if(data.user.identityVerified)sessionStorage.removeItem('damoim.oauth.returnTo');navigate(data.user.identityVerified?returnTo:'/account/verify',{replace:true})}).catch(e=>{if(active)setError(e.message)})
   return()=>{active=false}
  },[])
  return <main className="auth-card content-card"><h1>카카오 로그인</h1><p>{error||'로그인을 완료하고 있습니다…'}</p>{error&&<Link to="/login">로그인으로 돌아가기</Link>}</main>
