@@ -1,0 +1,145 @@
+export const CHATBOT_WELCOME='안녕하세요. 다모임 AI 도우미입니다. 아래에서 도움이 필요한 항목을 선택하거나 궁금한 내용을 자유롭게 입력해 주세요.'
+
+export const CHATBOT_TOPICS=[
+  {id:'application',title:'행사 신청',description:'신청 기간·자격·내역 확인',prompt:'행사 신청 도움말',questions:['지금 신청 가능한 행사가 뭐야?','내 신청 상태를 알려줘','행사 신청은 어떻게 해?']},
+  {id:'payment',title:'결제·환불',description:'결제 상태·취소·예상 환불',prompt:'결제와 환불 도움말',questions:['내 결제 상태를 확인해줘','신청을 취소하면 환불돼?','결제가 실패했을 때 어떻게 해?']},
+  {id:'waitlist',title:'대기자 안내',description:'대기 순번·자동 승급 확인',prompt:'대기자 도움말',questions:['대기 순번은 어떻게 확인해?','자리가 나면 자동으로 신청돼?','대기를 취소하고 싶어']},
+  {id:'survey',title:'설문·투표',description:'참여 가능한 설문과 결과 확인',prompt:'설문과 투표 도움말',questions:['지금 참여할 수 있는 설문 알려줘','설문 결과는 언제 보여?','과잠 디자인 투표는 어디서 해?']},
+  {id:'account',title:'계정·학생 인증',description:'학교 메일·회비·카카오 로그인',prompt:'계정과 학생 인증 도움말',questions:['내 회비 인증 상태 알려줘','학교 이메일 인증이 안돼','카카오 로그인이 안돼']},
+  {id:'schedule',title:'일정·공지',description:'행사 날짜·장소·공지 확인',prompt:'일정과 공지 도움말',questions:['MT 일정 알려줘','다가오는 행사 알려줘','공지사항은 어디서 확인해?']},
+]
+
+const normalize=value=>String(value??'').toLowerCase().replace(/\s+/g,' ').trim()
+const hasAny=(text,words)=>words.some(word=>text.includes(word))
+const formatDate=value=>{
+  const date=new Date(value)
+  if(Number.isNaN(date.getTime()))return null
+  return new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(date)
+}
+const topicById=id=>CHATBOT_TOPICS.find(topic=>topic.id===id)
+const response=(topic,title,text,action=null,resolved=true)=>({topic,title,text,action,resolved})
+
+function eventPhase(event,now=Date.now()){
+  const stored=String(event?.status??'').toUpperCase()
+  const start=new Date(event?.applyStartAt).getTime(),end=new Date(event?.applyEndAt).getTime()
+  if(stored==='CLOSED'||(Number.isFinite(end)&&now>end))return'CLOSED'
+  if(stored==='SCHEDULED'||(Number.isFinite(start)&&now<start))return'SCHEDULED'
+  return'OPEN'
+}
+function surveyPhase(survey,now=Date.now()){
+  const stored=String(survey?.status??'').toUpperCase()
+  const start=new Date(survey?.startAt).getTime(),end=new Date(survey?.endAt).getTime()
+  if(!['OPEN','SCHEDULED'].includes(stored)||(Number.isFinite(end)&&now>end))return'CLOSED'
+  if(stored==='SCHEDULED'||(Number.isFinite(start)&&now<start))return'SCHEDULED'
+  return'OPEN'
+}
+function targetEvent(text,events=[]){
+  return [...events].filter(event=>event?.title&&text.includes(normalize(event.title))).sort((a,b)=>b.title.length-a.title.length)[0]??null
+}
+function relatedApplication(event,applications=[]){
+  if(event)return applications.find(item=>Number(item.eventId)===Number(event.id))??null
+  return applications[0]??null
+}
+function applicationLine(application){
+  if(!application)return null
+  if(application.status==='WAITING')return `${application.title}은(는) 현재 대기 ${application.waitingPosition??'-'}번입니다.`
+  if(application.status==='PAYMENT_REQUIRED')return `${application.title}은(는) 자리 배정 후 결제가 필요합니다.${application.paymentDeadline?` 결제 기한은 ${formatDate(application.paymentDeadline)}입니다.`:''}`
+  if(application.status==='PAID')return `${application.title}은(는) 결제까지 완료되었습니다.`
+  if(application.status==='APPLIED')return `${application.title}은(는) 신청이 완료되었습니다.`
+  return `${application.title}의 현재 상태는 ${application.status}입니다.`
+}
+function overviewAnswer(text){
+  const topic=CHATBOT_TOPICS.find(item=>text.includes(normalize(item.prompt)))
+  if(!topic)return null
+  const copy={
+    application:'이벤트 상세 화면에서 신청 기간과 자격을 확인한 뒤 신청할 수 있습니다. 신청 결과와 대기 순번은 마이페이지의 신청 내역에 바로 표시됩니다.',
+    payment:'유료 행사는 자리 배정 후 토스 테스트 결제를 진행합니다. 결제 상태와 주문번호는 결제 내역에서 확인하고, 취소 전에는 예상 환불액을 먼저 확인할 수 있습니다.',
+    waitlist:'정원이 찬 행사는 신청 시각 순서로 대기 번호가 발급됩니다. 기존 참가자가 취소하면 서버가 다음 대기자 한 명을 자동으로 승급합니다.',
+    survey:'진행 중인 설문은 설문 메뉴에서 참여할 수 있습니다. 참여 기간에는 문항이 표시되고, 마감 후에는 집계 결과가 공개됩니다.',
+    account:'학교 이메일 인증 후 가입할 수 있으며 회비·학생 인증 상태는 마이페이지에서 확인합니다. 카카오 로그인 사용자도 신청 전에 학교 인증이 필요합니다.',
+    schedule:'캘린더에서 행사·설문·회비 일정을 날짜별로 볼 수 있고, 공지사항에서 장소 변경과 준비물을 확인할 수 있습니다.',
+  }[topic.id]
+  return response(topic.id,topic.title,copy,{label:`${topic.title} 관련 화면 보기`,to:{application:'/events',payment:'/mypage/payments',waitlist:'/mypage/applications',survey:'/surveys',account:'/mypage',schedule:'/calendar'}[topic.id]})
+}
+
+export function answerChatbot(question,context={}){
+  const current=normalize(question)
+  const recent=normalize((context.recentMessages??[]).map(message=>message.text).join(' '))
+  const full=`${recent} ${current}`.trim()
+  const events=context.events??[],applications=context.applications??[],surveys=context.surveys??[]
+  const event=targetEvent(full,events)
+  const application=relatedApplication(event,applications)
+  const overview=overviewAnswer(current)
+  if(overview)return overview
+
+  if(hasAny(current,['안녕','반가워','도와줘','뭘 할 수','무엇을 할 수']))return response('welcome','무엇을 도와드릴까요?','행사 신청, 결제·환불, 대기 순번, 설문, 학생 인증, 일정 안내를 도와드릴 수 있어요. 아래 메뉴를 선택하거나 행사 이름과 함께 질문해 주세요.')
+  if(hasAny(current,['학생회 연결','상담원','사람이랑','담당자']))return response('human','학생회 상담 연결','오른쪽 위의 학생회 연결 버튼을 누르면 현재 질문을 이어서 담당자에게 문의할 수 있습니다.',null,false)
+
+  const paymentIntent=hasAny(current,['결제','입금','카드','승인','주문','영수증'])
+  const refundIntent=hasAny(current,['환불','취소','돌려받','환급'])
+  const waitingIntent=hasAny(current,['대기','순번','자리 나','승급'])
+  const applicationIntent=hasAny(current,['신청','접수','참가','지원'])
+  const scheduleIntent=hasAny(current,['언제','일정','날짜','시간','장소','어디','캘린더','마감'])
+
+  if(paymentIntent){
+    if(application){
+      const line=applicationLine(application)
+      return response('payment','결제 상태 안내',`${line}\n결제 승인 여부는 성공 화면이 아니라 서버에 저장된 결제 상태를 기준으로 확인합니다.`,{label:'결제 내역 확인',to:'/mypage/payments'})
+    }
+    return response('payment','결제 안내','유료 행사는 신청 후 자리가 배정되면 결제 버튼이 활성화됩니다. 결제 실패 시 새로고침으로 성공 처리하지 말고 결제 내역에서 상태를 먼저 확인해 주세요.',{label:'결제 내역 확인',to:'/mypage/payments'})
+  }
+
+  if(refundIntent&&!waitingIntent){
+    const line=application?`${applicationLine(application)}\n`:''
+    return response('payment','취소·환불 안내',`${line}마이페이지 → 신청 내역 → 신청 취소에서 서버가 계산한 예상 환불액을 확인한 뒤 취소할 수 있습니다. 실제 환불액은 행사별 환불 규정과 행사 시작일까지 남은 시간을 기준으로 결정됩니다.`,{label:'신청 내역에서 확인',to:'/mypage/applications'})
+  }
+
+  if(waitingIntent){
+    if(application?.status==='WAITING')return response('waitlist','현재 대기 순번',`${application.title}은(는) 현재 대기 ${application.waitingPosition??'-'}번입니다. 앞선 참가자가 취소하면 서버가 순서대로 한 명씩 승급하며 알림을 보내드립니다.`,{label:'대기 내역 확인',to:'/mypage/applications'})
+    return response('waitlist','대기자 안내','정원이 찬 행사에 신청하면 신청 시각 순서로 대기 번호가 발급됩니다. 자리가 생기면 다음 대기자 한 명이 자동 승급되고, 유료 행사는 정해진 시간 안에 결제해야 합니다.',{label:'내 신청 내역',to:'/mypage/applications'})
+  }
+
+  if(applicationIntent||hasAny(current,['내 신청','신청 상태'])){
+    if(hasAny(current,['가능','할 수','열린','지금'])){
+      const open=events.filter(item=>eventPhase(item)==='OPEN').slice(0,4)
+      return response('application','현재 신청 가능한 행사',open.length?open.map(item=>`• ${item.title}${item.applyEndAt?` · ${formatDate(item.applyEndAt)} 마감`:''}`).join('\n'):'현재 신청 가능한 행사가 없습니다.',{label:'전체 이벤트 보기',to:'/events'})
+    }
+    if(event){
+      const phase=eventPhase(event),labels={OPEN:'현재 신청할 수 있습니다.',SCHEDULED:`아직 신청 전입니다.${event.applyStartAt?` ${formatDate(event.applyStartAt)}부터 신청할 수 있습니다.`:''}`,CLOSED:'신청이 마감되었습니다.'}
+      return response('application',`${event.title} 신청 안내`,application?`${applicationLine(application)}\n${labels[phase]}`:`${labels[phase]}${event.applyEndAt&&phase==='OPEN'?` 신청 마감은 ${formatDate(event.applyEndAt)}입니다.`:''}`,{label:`${event.title} 상세 보기`,to:`/events/${event.id}`})
+    }
+    if(applications.length){
+      return response('application','내 신청 상태',applications.slice(0,4).map(item=>`• ${applicationLine(item)}`).join('\n'),{label:'신청 내역 전체 보기',to:'/mypage/applications'})
+    }
+    return response('application','행사 신청 방법','이벤트 목록에서 행사를 선택한 뒤 신청 기간과 참가비를 확인하고 신청하기를 누르세요. 로그인과 학교 인증이 필요한 행사도 있습니다.',{label:'이벤트 보러 가기',to:'/events'})
+  }
+
+  if(scheduleIntent||event){
+    if(event)return response('schedule',`${event.title} 일정`,[`행사: ${formatDate(event.startAt)??'일정 확인 중'}`,event.endAt?`종료: ${formatDate(event.endAt)}`:null,event.location?`장소: ${event.location}`:null,event.applyEndAt?`신청 마감: ${formatDate(event.applyEndAt)}`:null].filter(Boolean).join('\n'),{label:`${event.title} 상세 보기`,to:`/events/${event.id}`})
+    const upcoming=events.filter(item=>new Date(item.startAt).getTime()>=Date.now()).sort((a,b)=>new Date(a.startAt)-new Date(b.startAt)).slice(0,4)
+    return response('schedule','다가오는 일정',upcoming.length?upcoming.map(item=>`• ${item.title} · ${formatDate(item.startAt)}`).join('\n'):'등록된 다가오는 행사가 없습니다.',{label:'캘린더 확인',to:'/calendar'})
+  }
+
+  if(hasAny(current,['설문','투표','문항','결과'])){
+    const open=surveys.filter(item=>surveyPhase(item)==='OPEN').slice(0,4)
+    if(hasAny(current,['가능','진행','참여','지금']))return response('survey','참여 가능한 설문',open.length?open.map(item=>`• ${item.title}${item.endAt?` · ${formatDate(item.endAt)} 마감`:''}`).join('\n'):'현재 참여 가능한 설문이 없습니다.',{label:'설문 목록 보기',to:'/surveys'})
+    return response('survey','설문·투표 안내','설문 기간에는 문항과 선택지만 표시되고 결과는 숨겨집니다. 설문이 마감되면 같은 상세 화면에서 집계 결과를 확인할 수 있습니다.',{label:'설문 확인',to:'/surveys'})
+  }
+
+  if(hasAny(current,['회비','납부자','학생 인증','학번','재학'])){
+    if(context.loggedIn&&context.user)return response('account','내 인증 상태',`학생회비: ${context.user.feePaid?'납부 확인':'미납부 또는 확인 대기'}\n학생 인증: ${context.user.identityVerified?'인증 완료':'인증 필요'}\n상태가 실제 납부 내역과 다르면 학생회 연결을 이용해 주세요.`,{label:'마이페이지 확인',to:'/mypage'})
+    return response('account','학생·회비 인증','로그인 후 마이페이지에서 학생회비와 학교 인증 상태를 확인할 수 있습니다. 상태가 실제 납부 내역과 다르면 학생회에 확인을 요청해 주세요.',{label:'로그인하기',to:'/login'})
+  }
+
+  if(hasAny(current,['로그인','카카오','이메일','인증번호','비밀번호','가입'])){
+    if(hasAny(current,['카카오']))return response('account','카카오 로그인 안내','카카오 로그인 후 처음 이용하는 사용자는 학교 이메일 인증을 완료해야 행사 신청 기능을 사용할 수 있습니다. 오류가 계속되면 현재 접속 주소와 카카오 Redirect URI가 같은지 확인이 필요합니다.',{label:'로그인 화면',to:'/login'})
+    if(hasAny(current,['이메일','인증번호']))return response('account','학교 이메일 인증','`@seoultech.ac.kr` 이메일로 인증번호를 요청해 주세요. 인증번호는 5분 동안 유효하고, 재전송은 1분 뒤 가능합니다. 스팸함도 함께 확인해 주세요.',{label:'회원가입 화면',to:'/signup'})
+    return response('account','로그인 도움말','이메일 로그인 또는 카카오 로그인을 이용할 수 있습니다. 로그인이 오래 유지된 뒤 만료되었다면 다시 로그인해 주세요.',{label:'로그인 화면',to:'/login'})
+  }
+
+  if(hasAny(current,['공지','알림','소식']))return response('schedule','공지·알림 안내','전체 공지는 공지사항에서 확인할 수 있고, 신청·결제·대기 승급처럼 개인에게 필요한 내용은 알림 메뉴로 전달됩니다.',{label:'공지사항 보기',to:'/notices'})
+
+  const previousTopic=context.previousTopic
+  if(previousTopic&&topicById(previousTopic))return response(previousTopic,'질문을 조금 더 알려주세요',`${topicById(previousTopic).title}에 관한 질문으로 이해했어요. 행사 이름이나 확인하려는 상태를 함께 적어 주시면 더 정확하게 안내할 수 있습니다.`,null,false)
+  return response('unknown','질문을 정확히 이해하지 못했어요','행사 이름과 함께 신청, 결제, 환불, 대기 순번 중 무엇이 궁금한지 적어 주세요. 해결되지 않으면 학생회 담당자에게 현재 상담을 이어서 전달할 수 있습니다.',null,false)
+}

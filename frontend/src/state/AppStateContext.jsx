@@ -17,6 +17,7 @@ import { openPublicSyncStream } from '../api/publicSync'
 import { openAdminSyncStream } from '../api/adminSync'
 import { loadBotHistory, saveBotHistory } from '../utils/botHistory'
 import { normalizeEvent } from '../utils/eventViewModel'
+import { answerChatbot, CHATBOT_WELCOME } from '../utils/chatbotEngine'
 
 const STORAGE_KEY='damoim.ui-state.v6'
 const LEGACY_STORAGE_KEY='damoim.ui-state.v5'
@@ -27,7 +28,7 @@ const clone=v=>JSON.parse(JSON.stringify(v))
 
 const freshBotState=()=>{
   const id=`bot-${nextId()}`
-  return{activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',text:'안녕하세요. 다모임 AI 챗봇입니다. 무엇을 도와드릴까요?',createdAt:nowLabel()}]}]}
+  return{activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',topic:'welcome',title:'무엇을 도와드릴까요?',text:CHATBOT_WELCOME,createdAt:nowLabel()}]}]}
 }
 const initialBotState=freshBotState()
 const initialState={
@@ -44,8 +45,6 @@ function displayTime(iso){if(!iso)return '방금 전';const d=new Date(iso);retu
 function mapNotification(n){return {...n,time:displayTime(n.createdAt),server:true}}
 function mapAdminNotification(n){return {...n,time:displayTime(n.createdAt),server:true}}
 function mapParticipation(p){return {id:p.id,eventId:p.eventId,title:p.title,status:p.status,appliedAt:p.appliedAt,cancelledAt:p.cancelledAt,amount:p.amount,refundAmount:p.refundAmount??0,imageUrl:p.imageUrl,waitingPosition:p.waitingPosition,paymentDeadline:p.paymentDeadline,reapplyAllowed:Boolean(p.reapplyAllowed)}}
-function botAnswer(q){const text=q.toLowerCase();if(text.includes('환불')||text.includes('취소'))return{resolved:true,text:'현재 신청 상태와 이벤트 환불 Rule을 기준으로 예상 환불액을 확인할 수 있습니다. 마이페이지 → 신청내역 → 신청 취소에서 예상 환불금을 먼저 확인해 주세요.'};if(text.includes('회비')||text.includes('납부'))return{resolved:true,text:'현재 회원님의 회비 상태는 마이페이지 이름 옆 배지에서 확인할 수 있습니다. 관리자 CSV의 납부 컬럼이 y이면 납부자, n이면 미납부자로 반영됩니다.'};if(text.includes('일정')||text.includes('언제')||text.includes('캘린더'))return{resolved:true,text:'캘린더에서 날짜를 선택하면 해당 날짜의 이벤트·설문·회비 일정을 확인할 수 있습니다.'};if(text.includes('신청'))return{resolved:true,text:'이벤트 상세에서 신청하기를 누르면 회원가입 정보를 사용합니다. 별도 신청서는 작성하지 않습니다.'};return{resolved:false,text:'제가 가진 Rule과 일정 정보만으로는 이 질문을 정확하게 해결하기 어렵습니다. 학생회 상담으로 연결해 드릴까요?'}}
-
 export function AppStateProvider({children}){
   const[state,setState]=useState(loadInitial);const timers=useRef([])
   const stateRef=useRef(state);const publicSyncTimer=useRef(null);const publicSyncDomains=useRef(new Set());const adminSyncTimer=useRef(null)
@@ -227,8 +226,19 @@ export function AppStateProvider({children}){
   const updateAdminSettings=data=>update(prev=>({...prev,adminProfile:{...prev.adminProfile,...data}}))
   const replyInquiry=(id,text,{close=false}={})=>update(prev=>({...prev,inquiries:prev.inquiries.map(x=>String(x.id)===String(id)?{...x,status:close?'CLOSED':'IN_PROGRESS',answer:text,updatedAt:nowLabel(),messages:[...(x.messages??[]),{id:nextId(),role:'council',text,createdAt:nowLabel()}]}:x)}))
 
-  const ensureBotConversation=()=>{let id=state.activeBotConversationId;if(id&&state.conversations.some(c=>c.id===id))return id;id=`bot-${nextId()}`;update(prev=>({...prev,activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',text:'안녕하세요. 다모임 AI 챗봇입니다. 무엇을 도와드릴까요?',createdAt:nowLabel()}]},...prev.conversations]}));return id}
-  const sendBotMessage=(conversationId,text)=>{const q=text.trim();if(!q)return;const id=conversationId||ensureBotConversation();update(prev=>({...prev,activeBotConversationId:id,conversations:prev.conversations.map(c=>c.id===id?{...c,updatedAt:nowLabel(),preview:q,messages:[...c.messages,{id:nextId(),role:'user',text:q,createdAt:nowLabel()}]}:c)}));const answer=botAnswer(q);const timer=setTimeout(()=>update(prev=>({...prev,conversations:prev.conversations.map(c=>c.id===id?{...c,updatedAt:nowLabel(),preview:answer.text,messages:[...c.messages,{id:nextId(),role:'assistant',text:answer.text,createdAt:nowLabel(),escalationOffer:!answer.resolved}]}:c),notifications:localNotify(prev,{title:'AI 챗봇 답변이 도착했습니다.',body:answer.text.slice(0,55),type:'CHATBOT',to:`/chatbot?conversation=${id}`})})),500);timers.current.push(timer)}
+  const ensureBotConversation=()=>{let id=state.activeBotConversationId;if(id&&state.conversations.some(c=>c.id===id))return id;id=`bot-${nextId()}`;update(prev=>({...prev,activeBotConversationId:id,conversations:[{id,type:'BOT',title:'AI 챗봇 상담',updatedAt:nowLabel(),preview:'새 상담',messages:[{id:nextId(),role:'assistant',topic:'welcome',title:'무엇을 도와드릴까요?',text:CHATBOT_WELCOME,createdAt:nowLabel()}]},...prev.conversations]}));return id}
+  const sendBotMessage=(conversationId,text)=>{
+    const q=text.trim();if(!q)return
+    const id=conversationId||ensureBotConversation()
+    const current=stateRef.current
+    const currentConversation=current.conversations.find(c=>String(c.id)===String(id))
+    const recentMessages=(currentConversation?.messages??[]).slice(-4)
+    const previousTopic=[...recentMessages].reverse().find(message=>message.role==='assistant'&&message.topic)?.topic
+    const answer=answerChatbot(q,{loggedIn:current.session.loggedIn,user:current.session.user,events:current.events,applications:current.applications,cancellations:current.cancellations,surveys:current.surveys,recentMessages,previousTopic})
+    update(prev=>({...prev,activeBotConversationId:id,conversations:prev.conversations.map(c=>String(c.id)===String(id)?{...c,updatedAt:nowLabel(),preview:q,messages:[...c.messages,{id:nextId(),role:'user',text:q,createdAt:nowLabel()}]}:c)}))
+    const timer=setTimeout(()=>update(prev=>({...prev,conversations:prev.conversations.map(c=>String(c.id)===String(id)?{...c,updatedAt:nowLabel(),preview:answer.text,messages:[...c.messages,{id:nextId(),role:'assistant',topic:answer.topic,title:answer.title,text:answer.text,action:answer.action,createdAt:nowLabel(),escalationOffer:!answer.resolved}]}:c),notifications:localNotify(prev,{title:'AI 챗봇 답변이 도착했습니다.',body:answer.text.slice(0,55),type:'CHATBOT',to:`/chatbot?conversation=${id}`})})),450)
+    timers.current.push(timer)
+  }
   // 브라우저에 저장된 상담 상태는 관리자가 방금 종료한 사실을 아직 모를 수 있다.
   // 연결 여부는 항상 서버가 판단하게 해야 종료된 상담 대신 새 상담이 생성된다.
   // 서버의 createOrReuse가 진행 중 상담은 재사용하므로 중복 상담도 생기지 않는다.
