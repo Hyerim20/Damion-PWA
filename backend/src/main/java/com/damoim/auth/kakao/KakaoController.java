@@ -24,19 +24,27 @@ public class KakaoController {
  private boolean enabled(){return !clientId.isBlank()&&!secret.isBlank();}
  private String enc(String s){return URLEncoder.encode(s,java.nio.charset.StandardCharsets.UTF_8);}
  private String cookie(HttpServletRequest request){if(request.getCookies()!=null)for(var c:request.getCookies())if(c.getName().equals("damoim-oauth"))return c.getValue();return "";}
+ private String callbackBase(HttpServletRequest request){
+  String host=request.getHeader("X-Forwarded-Host");
+  if(host==null||host.isBlank())host=request.getHeader("Host");
+  if(host!=null&&(host.equalsIgnoreCase("localhost:8091")||host.equalsIgnoreCase("127.0.0.1:8091")))return "http://localhost:8091";
+  return base;
+ }
  @GetMapping("/providers") public Object providers(){return ApiResponse.ok(Map.of("kakao",enabled(),"demoAccounts",demoAccounts));}
- @GetMapping("/kakao/start") public void start(HttpServletResponse response)throws Exception{
+ @GetMapping("/kakao/start") public void start(HttpServletRequest request,HttpServletResponse response)throws Exception{
   if(!enabled())throw new IllegalStateException("카카오 키 설정이 필요합니다.");
+  String origin=callbackBase(request);
   String state=UUID.randomUUID().toString(),binding=UUID.randomUUID().toString();
   redis.opsForValue().set("oauth:state:"+state,binding,Duration.ofMinutes(5));
-  response.addHeader("Set-Cookie",ResponseCookie.from("damoim-oauth",binding).path("/api/auth/kakao").httpOnly(true).secure(base.startsWith("https:")).sameSite("Lax").maxAge(300).build().toString());
-  response.sendRedirect("https://kauth.kakao.com/oauth/authorize?response_type=code&client_id="+enc(clientId)+"&redirect_uri="+enc(base+"/api/auth/kakao/callback")+"&state="+enc(state));
+  response.addHeader("Set-Cookie",ResponseCookie.from("damoim-oauth",binding).path("/api/auth/kakao").httpOnly(true).secure(origin.startsWith("https:")).sameSite("Lax").maxAge(300).build().toString());
+  response.sendRedirect("https://kauth.kakao.com/oauth/authorize?response_type=code&client_id="+enc(clientId)+"&redirect_uri="+enc(origin+"/api/auth/kakao/callback")+"&state="+enc(state));
  }
  @GetMapping("/kakao/callback") public void callback(@RequestParam(required=false)String code,@RequestParam(required=false)String state,HttpServletRequest request,HttpServletResponse response)throws Exception{
+  String origin=callbackBase(request);
   String binding=state==null?null:redis.opsForValue().getAndDelete("oauth:state:"+state);
-  if(binding==null||!binding.equals(cookie(request))||code==null){response.sendRedirect(base+"/login?oauthError=1");return;}
+  if(binding==null||!binding.equals(cookie(request))||code==null){response.sendRedirect(origin+"/login?oauthError=1");return;}
   try{
-   String body="grant_type=authorization_code&client_id="+enc(clientId)+"&client_secret="+enc(secret)+"&redirect_uri="+enc(base+"/api/auth/kakao/callback")+"&code="+enc(code);
+   String body="grant_type=authorization_code&client_id="+enc(clientId)+"&client_secret="+enc(secret)+"&redirect_uri="+enc(origin+"/api/auth/kakao/callback")+"&code="+enc(code);
    var tokenResponse=client.send(HttpRequest.newBuilder(URI.create("https://kauth.kakao.com/oauth/token")).timeout(Duration.ofSeconds(10)).header("Content-Type","application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
    if(tokenResponse.statusCode()!=200)throw new IllegalStateException("카카오 인증 실패");
    String token=mapper.readTree(tokenResponse.body()).path("access_token").asText();
@@ -50,8 +58,8 @@ public class KakaoController {
     u.linkKakao(socialId);return users.save(u).getId();
    });
    String ticket=UUID.randomUUID().toString();redis.opsForValue().set("oauth:ticket:"+ticket,uid+":"+binding,Duration.ofSeconds(60));
-   response.sendRedirect(base+"/auth/kakao/callback#ticket="+ticket);
-  }catch(Exception e){response.sendRedirect(base+"/login?oauthError=1");}
+   response.sendRedirect(origin+"/auth/kakao/callback#ticket="+ticket);
+  }catch(Exception e){response.sendRedirect(origin+"/login?oauthError=1");}
  }
  public record Exchange(String ticket){}
  @PostMapping("/kakao/exchange") public Object exchange(@RequestBody Exchange body,HttpServletRequest request,HttpServletResponse response){
