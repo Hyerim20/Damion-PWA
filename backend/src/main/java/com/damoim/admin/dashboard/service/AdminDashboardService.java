@@ -3,11 +3,13 @@ package com.damoim.admin.dashboard.service;
 import com.damoim.admin.dashboard.dto.DashboardResponse;
 import com.damoim.event.entity.EventStatus;
 import com.damoim.event.repository.EventRepository;
-import com.damoim.feepayer.repository.FeePayerRepository;
 import com.damoim.participation.entity.ParticipationStatus;
 import com.damoim.participation.repository.ParticipationRepository;
 import com.damoim.spending.repository.SpendingItemRepository;
 import com.damoim.chat.repository.ChatConversationRepository;
+import com.damoim.user.entity.SocialType;
+import com.damoim.user.entity.UserRole;
+import com.damoim.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,24 +25,28 @@ public class AdminDashboardService {
     private static final List<ParticipationStatus> ACTIVE = List.of(ParticipationStatus.APPLIED, ParticipationStatus.PAYMENT_REQUIRED, ParticipationStatus.PAID);
     private final EventRepository eventRepository;
     private final ParticipationRepository participationRepository;
-    private final FeePayerRepository feePayerRepository;
+    private final UserRepository userRepository;
     private final SpendingItemRepository spendingRepository;
     private final ChatConversationRepository chatConversationRepository;
 
     public AdminDashboardService(EventRepository eventRepository, ParticipationRepository participationRepository,
-                                 FeePayerRepository feePayerRepository, SpendingItemRepository spendingRepository, ChatConversationRepository chatConversationRepository) {
+                                 UserRepository userRepository, SpendingItemRepository spendingRepository, ChatConversationRepository chatConversationRepository) {
         this.eventRepository=eventRepository; this.participationRepository=participationRepository;
-        this.feePayerRepository=feePayerRepository; this.spendingRepository=spendingRepository; this.chatConversationRepository=chatConversationRepository;
+        this.userRepository=userRepository; this.spendingRepository=spendingRepository; this.chatConversationRepository=chatConversationRepository;
     }
 
     public DashboardResponse get() {
-        long paid=feePayerRepository.countByPaidTrue();
-        long unpaid=feePayerRepository.countByPaidFalse();
+        var members=userRepository.findByRole(UserRole.STUDENT).stream().filter(user->{
+            String email=user.getEmail()==null?"":user.getEmail().toLowerCase();
+            return user.getSocialType()!=SocialType.NONE||email.endsWith("@seoultech.ac.kr");
+        }).toList();
+        long paid=members.stream().filter(user->user.isFeePaid()).count();
+        long unpaid=members.size()-paid;
         long totalFee=paid+unpaid;
         double rate=totalFee==0?0:Math.round((paid*1000.0/totalFee))/10.0;
         LocalDateTime weekAgo=LocalDateTime.now().minusDays(7);
         long weeklyApplicants=participationRepository.countByAppliedAtAfterAndStatusIn(weekAgo,ACTIVE);
-        long weeklyPaid=feePayerRepository.countByPaidTrueAndUploadedAtAfter(weekAgo);
+        long weeklyPaid=members.stream().filter(user->user.isFeePaid()&&user.getCreatedAt().isAfter(weekAgo)).count();
         long weeklyInquiries=chatConversationRepository.countByCreatedAtAfter(weekAgo);
         long revenue=spendingRepository.findAllByOrderByUsedAtDesc().stream().mapToLong(x->x.getIncome()).sum();
         int ongoing=eventRepository.findByStatusInOrderByApplyEndAtAsc(List.of(EventStatus.OPEN,EventStatus.ALWAYS)).size();
@@ -53,7 +59,7 @@ public class AdminDashboardService {
 
         List<DashboardResponse.TrendPoint> trend=new ArrayList<>();
         DateTimeFormatter fmt=DateTimeFormatter.ofPattern("MM.dd");
-        // FeePayer 테이블은 현재 상태 명단이므로 1단계에서는 최근 6일 시각화용 누적 스냅샷을 현재 값 기준으로 제공합니다.
+        // 가입 회원의 현재 납부 상태를 기준으로 최근 6일 시각화용 누적 스냅샷을 제공합니다.
         // 다음 단계에서 FeePayerUploadHistory를 추가해 진짜 시계열로 교체합니다.
         for(int i=5;i>=0;i--){
             long people=Math.max(0,paid-(long)i*Math.max(1,Math.round(Math.max(1,paid)*0.008)));

@@ -26,6 +26,9 @@ public class FeePayer {
         this.studentId = studentId; this.name = name; this.phone = phone; this.paid = paid; this.verified = verified; this.uploadedAt = LocalDateTime.now();
     }
     public void updateStatus(boolean paid, boolean verified){this.paid=paid;this.verified=verified;}
+    public void updateFromCsv(String name, String phone, boolean paid){
+        this.name=name;this.phone=phone;this.paid=paid;this.verified=true;this.uploadedAt=LocalDateTime.now();
+    }
     public Long getId(){return id;} public String getStudentId(){return studentId;} public String getName(){return name;}
     public String getPhone(){return phone;} public boolean isPaid(){return paid;} public boolean isVerified(){return verified;} public LocalDateTime getUploadedAt(){return uploadedAt;}
 }

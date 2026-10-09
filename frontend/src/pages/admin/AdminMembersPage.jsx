@@ -24,7 +24,7 @@ function parseCsv(text) {
 }
 
 function downloadCsv(members) {
-  const rows = [['학번', '이름', '전화번호', '납부', '인증'], ...members.map(m => [m.studentId, m.name, m.phone, m.paid ? 'y' : 'n', m.verified ? 'y' : 'n'])]
+  const rows = [['이메일', '학번', '이름', '전화번호', '가입방식', '납부', '인증'], ...members.map(m => [m.email??'', m.studentId, m.name, m.phone, m.loginType==='KAKAO'?'카카오':'학교 이메일', m.paid ? 'y' : 'n', m.verified ? 'y' : 'n'])]
   const csv = '\ufeff' + rows.map(r => r.join(',')).join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a')
@@ -39,6 +39,9 @@ export default function AdminMembersPage() {
   const input = useRef(null)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const paidMembers=adminMembers.filter(member=>member.paid).length
+  const unpaidMembers=adminMembers.length-paidMembers
+  const paymentRate=adminMembers.length?Math.round((paidMembers/adminMembers.length)*1000)/10:0
 
   const processFile = async file => {
     if (!file) return
@@ -59,16 +62,16 @@ export default function AdminMembersPage() {
 
   return <AdminShell title="회원 / 회비 관리">
     <div className="admin-grid-4">
-      <div className="admin-section-card admin-kpi"><span>전체 명단</span><strong>{(adminStats.paidCount + adminStats.unpaidCount).toLocaleString()}명</strong></div>
-      <div className="admin-section-card admin-kpi"><span>납부자</span><strong className="success-highlight">{adminStats.paidCount.toLocaleString()}명</strong><small className="kpi-delta">이번주 +{adminStats.weeklyPaid}명</small></div>
-      <div className="admin-section-card admin-kpi"><span>미납부자</span><strong className="red-highlight">{adminStats.unpaidCount.toLocaleString()}명</strong></div>
-      <div className="admin-section-card admin-kpi"><span>납부율</span><strong>{adminStats.paymentRate}%</strong></div>
+      <div className="admin-section-card admin-kpi"><span>사이트 가입자</span><strong>{adminMembers.length.toLocaleString()}명</strong></div>
+      <div className="admin-section-card admin-kpi"><span>납부자</span><strong className="success-highlight">{paidMembers.toLocaleString()}명</strong><small className="kpi-delta">이번주 +{adminStats.weeklyPaid}명</small></div>
+      <div className="admin-section-card admin-kpi"><span>미납부자</span><strong className="red-highlight">{unpaidMembers.toLocaleString()}명</strong></div>
+      <div className="admin-section-card admin-kpi"><span>가입자 납부율</span><strong>{paymentRate}%</strong></div>
     </div>
 
     <section className="admin-section-card" style={{ marginTop: 10 }}>
       <div className="admin-section-card__head">
-        <h2>재학생 · 회비 통합 명단 CSV 업로드</h2>
-        <button className="admin-secondary" onClick={() => downloadCsv(adminMembers)}><Download size={12}/> 현재 명단 다운로드</button>
+        <div><h2>학생회비 대조 CSV 업로드</h2><span className="section-subtitle">CSV는 가입자를 만들지 않고 인증·납부 상태를 대조하는 데만 사용됩니다.</span></div>
+        <button className="admin-secondary" onClick={() => downloadCsv(adminMembers)}><Download size={12}/> 가입 회원 다운로드</button>
       </div>
       <div className="admin-section-card__body">
         <input ref={input} type="file" accept=".csv,text/csv" onChange={onFile} hidden/>
@@ -77,7 +80,7 @@ export default function AdminMembersPage() {
           onDrop={e => { e.preventDefault(); processFile(e.dataTransfer.files?.[0]) }}>
           <UploadCloud size={28}/>
           <strong>CSV 파일을 드래그하거나 파일을 선택하세요.</strong>
-          <p>재학생 전체를 포함해 주세요. 필수 컬럼: 학번, 이름, 전화번호, 납부 · y=납부자 / n=미납부자</p>
+          <p>필수 컬럼: 학번, 이름, 전화번호, 납부 · 같은 학번은 갱신하고 새 학번은 추가하며 기존 명단과 가입자는 삭제하지 않습니다.</p>
           <button className="admin-primary" onClick={() => input.current?.click()}>파일 선택</button>
         </div>
         {error && <div className="admin-error-message" style={{ marginTop: 10 }}>{error}</div>}
@@ -91,11 +94,11 @@ export default function AdminMembersPage() {
     </section>
 
     <section className="admin-section-card" style={{ marginTop: 10 }}>
-      <div className="admin-section-card__head"><h2>학생 인증 명단</h2><span className="section-subtitle">카카오 최초 로그인 시 자동 인증되며, 납부 상태도 마이페이지에 반영됩니다.</span></div>
+      <div className="admin-section-card__head"><h2>다모임 가입 회원</h2><span className="section-subtitle">학교 이메일 가입자는 즉시 표시되고, 카카오 가입자는 최초 1회 CSV 명단과 대조합니다.</span></div>
       <div className="admin-section-card__body admin-table-wrap">
         <table className="admin-table">
-          <thead><tr><th>이름</th><th>학번</th><th>전화번호</th><th>납부 상태</th><th>인증 상태</th><th>관리</th></tr></thead>
-          <tbody>{adminMembers.map(m => <tr key={m.id}><td><strong>{m.name}</strong></td><td>{m.studentId}</td><td>{m.phone}</td><td><StatusBadge tone={m.paid ? 'green' : 'red'}>{m.paid ? '납부자' : '미납부자'}</StatusBadge></td><td><StatusBadge tone={m.verified ? 'blue' : 'gray'}>{m.verified ? '인증완료' : '미인증'}</StatusBadge></td><td><div className="admin-table-actions"><button onClick={() => updateMember(m.id,{paid:!m.paid})}>{m.paid?'미납부 처리':'납부 처리'}</button><button onClick={() => updateMember(m.id,{verified:!m.verified})}>{m.verified?'미인증 처리':'인증 처리'}</button></div></td></tr>)}</tbody>
+          <thead><tr><th>이름</th><th>학교 이메일</th><th>학번</th><th>가입 방식</th><th>납부 상태</th><th>인증 상태</th><th>관리</th></tr></thead>
+          <tbody>{adminMembers.map(m => <tr key={m.id}><td><strong>{m.name}</strong></td><td>{m.email?.endsWith('@social.invalid')?'카카오 계정':m.email}</td><td>{m.studentId}</td><td>{m.loginType==='KAKAO'?'카카오':'학교 이메일'}</td><td><StatusBadge tone={m.paid ? 'green' : 'red'}>{m.paid ? '납부자' : '미납부자'}</StatusBadge></td><td><StatusBadge tone={m.verified ? 'blue' : 'gray'}>{m.verified ? '인증완료' : '미인증'}</StatusBadge></td><td><div className="admin-table-actions"><button onClick={() => updateMember(m.id,{paid:!m.paid})}>{m.paid?'미납부 처리':'납부 처리'}</button><button onClick={() => updateMember(m.id,{verified:!m.verified})}>{m.verified?'미인증 처리':'인증 처리'}</button></div></td></tr>)}</tbody>
         </table>
       </div>
     </section>

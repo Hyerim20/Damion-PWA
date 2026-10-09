@@ -26,7 +26,11 @@ public class SchoolIdentityController {
    if(target.getSocialId()!=null&&!target.getSocialId().isBlank()&&!target.getSocialId().equals(u.getSocialId()))throw new IllegalStateException("이미 다른 카카오 계정과 연결된 학번입니다.");
    target.linkKakao(u.getSocialId());
    target.completeRosterIdentity(matched.getName(),matched.getStudentId(),matched.getPhone(),r.major(),r.grade(),matched.isPaid());
-   users.delete(u);users.flush();
+   // Keep the temporary row instead of deleting it: older versions may already have
+   // chat or notification rows referring to it. Removing the social link makes it
+   // an invisible orphan while the real school account becomes the login target.
+   u.unlinkSocial();
+   users.save(u);
    return ApiResponse.ok(auth.issue(users.save(target)));
   }
   u.completeRosterIdentity(matched.getName(),matched.getStudentId(),matched.getPhone(),r.major(),r.grade(),matched.isPaid());

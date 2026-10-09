@@ -4,7 +4,6 @@ import com.damoim.auth.dto.*;
 import com.damoim.auth.exception.AuthenticationExpiredException;
 import com.damoim.auth.security.JwtTokenProvider;
 import com.damoim.feepayer.repository.FeePayerRepository;
-import com.damoim.feepayer.entity.FeePayer;
 import com.damoim.user.dto.UserResponse;
 import com.damoim.user.entity.User;
 import com.damoim.user.entity.UserRole;
@@ -43,18 +42,15 @@ public class AuthService {
         if (userRepository.existsByStudentId(request.studentId())) throw new IllegalArgumentException("이미 등록된 학번입니다.");
         emailVerificationService.requireVerified(email);
 
-        boolean feePaid = feePayerRepository.findFirstByStudentIdAndNameAndPhone(
-            request.studentId().trim(), request.name().trim(), request.phone().trim()
-        ).map(x -> x.isPaid()).orElse(false);
+        boolean feePaid = feePayerRepository.findFirstByStudentIdAndName(
+            request.studentId().trim(), request.name().trim()
+        ).filter(row -> digits(row.getPhone()).equals(digits(request.phone())))
+         .map(row -> row.isPaid()).orElse(false);
 
         User user = userRepository.save(new User(
             email, passwordEncoder.encode(request.password()), request.name().trim(), request.studentId().trim(),
             request.phone().trim(), request.major(), request.grade(), UserRole.STUDENT, feePaid, true
         ));
-        feePayerRepository.findFirstByStudentIdAndNameAndPhone(user.getStudentId(), user.getName(), user.getPhone())
-            .orElseGet(() -> feePayerRepository.save(new FeePayer(
-                user.getStudentId(), user.getName(), user.getPhone(), user.isFeePaid(), user.isIdentityVerified()
-            )));
         return issue(user);
     }
 
@@ -106,4 +102,5 @@ public class AuthService {
     }
 
     private String refreshKey(String sid) { return "auth:session:" + sid; }
+    private String digits(String value) { return value == null ? "" : value.replaceAll("[^0-9]", ""); }
 }

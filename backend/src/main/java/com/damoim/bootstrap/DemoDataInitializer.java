@@ -118,15 +118,6 @@ public class DemoDataInitializer {
                 spendingRepository.save(new SpendingItem(now.minusDays(12), "회비", "2학기 학생회비 수납", 3540000, 0, false));
             }
 
-            // Keep every registered student visible in the admin member list, including accounts created before this version.
-            userRepository.findAll().stream()
-                .filter(user -> user.getRole() == UserRole.STUDENT)
-                .forEach(user -> feePayerRepository.findFirstByStudentIdAndNameAndPhone(
-                    user.getStudentId(), user.getName(), user.getPhone()
-                ).orElseGet(() -> feePayerRepository.save(new FeePayer(
-                    user.getStudentId(), user.getName(), user.getPhone(), user.isFeePaid(), user.isIdentityVerified()
-                ))));
-
             // The public database has no demo users. An administrator is created only when an explicit password is supplied.
             if (bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank()
                 && bootstrapAdminPassword != null && !bootstrapAdminPassword.isBlank()) {
