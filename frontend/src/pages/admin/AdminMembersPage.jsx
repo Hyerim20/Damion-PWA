@@ -97,8 +97,8 @@ export default function AdminMembersPage() {
       <div className="admin-section-card__head"><h2>다모임 가입 회원</h2><span className="section-subtitle">학교 이메일 가입자는 즉시 표시되고, 카카오 가입자는 최초 1회 CSV 명단과 대조합니다.</span></div>
       <div className="admin-section-card__body admin-table-wrap">
         <table className="admin-table">
-          <thead><tr><th>이름</th><th>학교 이메일</th><th>학번</th><th>가입 방식</th><th>납부 상태</th><th>인증 상태</th><th>관리</th></tr></thead>
-          <tbody>{adminMembers.map(m => <tr key={m.id}><td><strong>{m.name}</strong></td><td>{m.email?.endsWith('@social.invalid')?'카카오 계정':m.email}</td><td>{m.studentId}</td><td>{m.loginType==='KAKAO'?'카카오':'학교 이메일'}</td><td><StatusBadge tone={m.paid ? 'green' : 'red'}>{m.paid ? '납부자' : '미납부자'}</StatusBadge></td><td><StatusBadge tone={m.verified ? 'blue' : 'gray'}>{m.verified ? '인증완료' : '미인증'}</StatusBadge></td><td><div className="admin-table-actions"><button onClick={() => updateMember(m.id,{paid:!m.paid})}>{m.paid?'미납부 처리':'납부 처리'}</button><button onClick={() => updateMember(m.id,{verified:!m.verified})}>{m.verified?'미인증 처리':'인증 처리'}</button></div></td></tr>)}</tbody>
+          <thead><tr><th>이름</th><th>학교 이메일</th><th>학번</th><th>전화번호</th><th>가입 방식</th><th>납부 상태</th><th>인증 상태</th><th>관리</th></tr></thead>
+          <tbody>{adminMembers.map(m => <tr key={m.id}><td><strong>{m.name}</strong></td><td>{m.email?.endsWith('@social.invalid')?'카카오 계정':m.email}</td><td>{m.studentId}</td><td>{m.phone||'-'}</td><td>{m.loginType==='KAKAO'?'카카오':'학교 이메일'}</td><td><StatusBadge tone={m.paid ? 'green' : 'red'}>{m.paid ? '납부자' : '미납부자'}</StatusBadge></td><td><StatusBadge tone={m.verified ? 'blue' : 'gray'}>{m.verified ? '인증완료' : '미인증'}</StatusBadge></td><td><div className="admin-table-actions"><button onClick={() => updateMember(m.id,{paid:!m.paid})}>{m.paid?'미납부 처리':'납부 처리'}</button><button onClick={() => updateMember(m.id,{verified:!m.verified})}>{m.verified?'미인증 처리':'인증 처리'}</button></div></td></tr>)}</tbody>
         </table>
       </div>
     </section>
