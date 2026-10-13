@@ -32,15 +32,15 @@ export default function HeroArea(){
       </section>
 
       <aside className="survey-stack">
-        <Link to="/surveys/2" className="survey-card survey-card--red">
-          <div className="survey-card__copy"><span>설문 진행 중</span><h3 style={{ color: '#ffffff' }}>MT 위치 투표</h3><p>어디로 떠날까요?</p></div>
-          <img className="survey-card__visual survey-card__visual--map" src="/assets/home/survey-map.png" alt="산과 위치 핀" />
-          <span className="survey-card__arrow"><ChevronRight size={17}/></span>
+        <Link to="/surveys/2" className="home-survey-card home-survey-card--red">
+          <div className="home-survey-card__copy"><span>설문 진행 중</span><h3 style={{ color: '#ffffff' }}>MT 위치 투표</h3><p>어디로 떠날까요?</p></div>
+          <img className="home-survey-card__visual home-survey-card__visual--map" src="/assets/home/survey-map.png" alt="산과 위치 핀" />
+          <span className="home-survey-card__arrow"><ChevronRight size={17}/></span>
         </Link>
-        <Link to="/surveys/3" className="survey-card survey-card--navy">
-          <div className="survey-card__copy"><span>설문 진행 중</span><h3 style={{ color: '#ffffff' }}>과잠 디자인 투표</h3><p>여러분의 선택을 기다립니다</p></div>
-          <img className="survey-card__visual survey-card__visual--jacket" src="/assets/home/survey-jacket.png" alt="서울과기대 과잠" />
-          <span className="survey-card__arrow"><ChevronRight size={17}/></span>
+        <Link to="/surveys/3" className="home-survey-card home-survey-card--navy">
+          <div className="home-survey-card__copy"><span>설문 진행 중</span><h3 style={{ color: '#ffffff' }}>과잠 디자인 투표</h3><p>여러분의 선택을 기다립니다</p></div>
+          <img className="home-survey-card__visual home-survey-card__visual--jacket" src="/assets/home/survey-jacket.png" alt="서울과기대 과잠" />
+          <span className="home-survey-card__arrow"><ChevronRight size={17}/></span>
         </Link>
       </aside>
     </div>
