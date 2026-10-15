@@ -9,6 +9,8 @@ import com.damoim.participation.repository.ParticipationRepository;
 import com.damoim.traffic.TrafficMonitor;
 import com.damoim.user.entity.UserRole;
 import com.damoim.user.repository.UserRepository;
+import com.damoim.survey.repository.SurveyRepository;
+import com.damoim.survey.response.repository.SurveySubmissionRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,8 +23,9 @@ public class ProactiveOperationsService {
     private static final List<ParticipationStatus> ATTENDING=List.of(ParticipationStatus.APPLIED,ParticipationStatus.PAID);
     private final AutomationActionRepository actions;private final EventRepository events;private final ParticipationRepository participations;
     private final UserRepository users;private final NotificationService notifications;private final TrafficMonitor traffic;
+    private final SurveyRepository surveys;private final SurveySubmissionRepository surveySubmissions;
     private volatile String lastTrafficMode="NORMAL";
-    public ProactiveOperationsService(AutomationActionRepository actions,EventRepository events,ParticipationRepository participations,UserRepository users,NotificationService notifications,TrafficMonitor traffic){this.actions=actions;this.events=events;this.participations=participations;this.users=users;this.notifications=notifications;this.traffic=traffic;}
+    public ProactiveOperationsService(AutomationActionRepository actions,EventRepository events,ParticipationRepository participations,UserRepository users,NotificationService notifications,TrafficMonitor traffic,SurveyRepository surveys,SurveySubmissionRepository surveySubmissions){this.actions=actions;this.events=events;this.participations=participations;this.users=users;this.notifications=notifications;this.traffic=traffic;this.surveys=surveys;this.surveySubmissions=surveySubmissions;}
 
     @Transactional
     @Scheduled(initialDelay=15000,fixedDelay=60000)
@@ -37,6 +40,15 @@ public class ProactiveOperationsService {
                 if(AutomationRuleEvaluator.needsPromotion(progress))recordAdminOnce("LOW_APPLICATION:"+event.getId(),"PROMOTION","WARN",event.getTitle()+" 홍보가 필요합니다.","신청 기간 "+elapsed+"% 경과 · 신청률 "+fill+"%","관리자에게 홍보 필요 알림을 발송했습니다.","/admin/events/"+event.getId());
                 if(AutomationRuleEvaluator.closingSoonNeedsPromotion(event.getApplyEndAt(),now,progress))recordAdminOnce("CLOSING_LOW_APPLICATION:"+event.getId(),"PROMOTION","CRITICAL",event.getTitle()+" 신청 마감이 임박했습니다.","마감 24시간 이내 · 신청률 "+fill+"%","마감 전 추가 홍보를 관리자에게 요청했습니다.","/admin/events/"+event.getId());
             }
+        }
+        long eligibleMembers=users.findByRole(UserRole.STUDENT).stream().filter(u->u.isIdentityVerified()).count();
+        if(eligibleMembers>0)for(var survey:surveys.findAll()){
+            if(survey.getStartAt()==null||survey.getEndAt()==null||now.isBefore(survey.getStartAt())||now.isAfter(survey.getEndAt())||"CLOSED".equalsIgnoreCase(survey.getStatus()))continue;
+            long responses=surveySubmissions.countBySurveyId(survey.getId());
+            var progress=AutomationRuleEvaluator.progress(survey.getStartAt(),survey.getEndAt(),now,responses,(int)Math.min(Integer.MAX_VALUE,eligibleMembers));
+            int elapsed=(int)Math.round(progress.elapsedRate()*100),rate=(int)Math.round(progress.fillRate()*100);
+            if(AutomationRuleEvaluator.needsSurveyPromotion(progress))recordAdminOnce("LOW_SURVEY_RESPONSE:"+survey.getId(),"SURVEY_PROMOTION","WARN",survey.getTitle()+" 참여 독려가 필요합니다.","설문 기간 "+elapsed+"% 경과 · 응답률 "+rate+"%","관리자에게 참여 독려 알림을 발송했습니다.","/admin");
+            if(AutomationRuleEvaluator.closingSoonNeedsSurveyPromotion(survey.getEndAt(),now,progress))recordAdminOnce("CLOSING_LOW_SURVEY:"+survey.getId(),"SURVEY_PROMOTION","CRITICAL",survey.getTitle()+" 설문 마감이 임박했습니다.","마감 24시간 이내 · 응답률 "+rate+"%","마감 전 참여 독려를 관리자에게 요청했습니다.","/admin");
         }
         for(var event:events.findAll()){
             if(event.getStartAt()==null||event.getStartAt().isBefore(now)||event.getStartAt().isAfter(now.plusHours(24)))continue;

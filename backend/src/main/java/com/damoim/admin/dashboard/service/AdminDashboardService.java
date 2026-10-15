@@ -10,6 +10,7 @@ import com.damoim.chat.repository.ChatConversationRepository;
 import com.damoim.user.entity.SocialType;
 import com.damoim.user.entity.UserRole;
 import com.damoim.user.repository.UserRepository;
+import com.damoim.automation.OperationsRecommendationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,11 +29,14 @@ public class AdminDashboardService {
     private final UserRepository userRepository;
     private final SpendingItemRepository spendingRepository;
     private final ChatConversationRepository chatConversationRepository;
+    private final OperationsRecommendationService recommendations;
 
     public AdminDashboardService(EventRepository eventRepository, ParticipationRepository participationRepository,
-                                 UserRepository userRepository, SpendingItemRepository spendingRepository, ChatConversationRepository chatConversationRepository) {
+                                 UserRepository userRepository, SpendingItemRepository spendingRepository, ChatConversationRepository chatConversationRepository,
+                                 OperationsRecommendationService recommendations) {
         this.eventRepository=eventRepository; this.participationRepository=participationRepository;
         this.userRepository=userRepository; this.spendingRepository=spendingRepository; this.chatConversationRepository=chatConversationRepository;
+        this.recommendations=recommendations;
     }
 
     public DashboardResponse get() {
@@ -67,6 +71,6 @@ public class AdminDashboardService {
             trend.add(new DashboardResponse.TrendPoint(LocalDate.now().minusDays(i).format(fmt),amount,people));
         }
         return new DashboardResponse(ongoing,participationRepository.countByStatusIn(ACTIVE),paid,unpaid,rate,
-            weeklyApplicants,weeklyPaid,weeklyInquiries,revenue,trend,capacities);
+            weeklyApplicants,weeklyPaid,weeklyInquiries,revenue,trend,capacities,recommendations.list());
     }
 }

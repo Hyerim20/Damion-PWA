@@ -8,8 +8,12 @@ public final class AutomationRuleEvaluator {
         double elapsed=(double)Duration.between(start,now).toMillis()/Duration.between(start,end).toMillis();
         return new ApplicationProgress(Math.max(0,Math.min(1,elapsed)),Math.max(0,(double)applied/capacity));
     }
-    public static boolean needsPromotion(ApplicationProgress p){return p.elapsedRate()>=.5&&p.fillRate()<.3;}
+    public static boolean needsPromotion(ApplicationProgress p){return p.elapsedRate()>=.25&&p.fillRate()<.3;}
     public static boolean closingSoonNeedsPromotion(LocalDateTime end,LocalDateTime now,ApplicationProgress p){
         return end!=null&&!end.isBefore(now)&&!end.isAfter(now.plusHours(24))&&p.fillRate()<.7;
+    }
+    public static boolean needsSurveyPromotion(ApplicationProgress p){return p.elapsedRate()>=.25&&p.fillRate()<.3;}
+    public static boolean closingSoonNeedsSurveyPromotion(LocalDateTime end,LocalDateTime now,ApplicationProgress p){
+        return end!=null&&!end.isBefore(now)&&!end.isAfter(now.plusHours(24))&&p.fillRate()<.6;
     }
 }

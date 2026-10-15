@@ -37,7 +37,7 @@ const initialState={
   inquiries:[],favoriteIds:[],applications:[],cancellations:[],adminParticipations:[],adminCancellations:[],notifications:[],adminNotifications:[],
   conversations:initialBotState.conversations,activeBotConversationId:initialBotState.activeBotConversationId,
   metrics:{totalApplicants:0,paidCount:0,unpaidCount:0,weeklyApplicants:0,weeklyPaid:0,weeklyInquiries:0,monthlyRevenue:0},
-  feeTrend:[],adminProfile:{name:'관리자',email:'admin@seoultech.ac.kr',notificationMode:'ALL'},
+  feeTrend:[],operationRecommendations:[],adminProfile:{name:'관리자',email:'admin@seoultech.ac.kr',notificationMode:'ALL'},
   auditLog:[{id:'log-1',time:'오늘',actor:'SYSTEM',action:'서버 연동 1단계가 활성화되었습니다.',to:'/admin'}],
 }
 function loadInitial(){try{const raw=localStorage.getItem(STORAGE_KEY)??localStorage.getItem(LEGACY_STORAGE_KEY);const saved=raw?JSON.parse(raw):{};localStorage.removeItem(LEGACY_STORAGE_KEY);return {...initialState,...freshBotState(),adminProfile:saved.adminProfile??initialState.adminProfile,auditLog:saved.auditLog??initialState.auditLog}}catch{return {...initialState,...freshBotState()}}}
@@ -129,7 +129,7 @@ export function AppStateProvider({children}){
   const hydrateAdmin=async()=>{
     try{
       const [dash,members,humanChats,adminParticipations,adminCancellations,adminEvents]=await Promise.all([adminServerApi.dashboard(),adminServerApi.feePayers(),chatApi.adminAll(),adminServerApi.participations(),adminServerApi.cancellations(),adminServerApi.events()])
-      update(prev=>({...prev,metrics:{totalApplicants:dash.totalApplicants,paidCount:dash.paidCount,unpaidCount:dash.unpaidCount,weeklyApplicants:dash.weeklyApplicants,weeklyPaid:dash.weeklyPaid,weeklyInquiries:dash.weeklyInquiries,monthlyRevenue:dash.monthlyRevenue},feeTrend:dash.feeTrend??[],adminMembers:members,adminParticipations,adminCancellations,adminEvents:mergeEvents(adminEvents),conversations:[...prev.conversations.filter(c=>c.type==='BOT'),...humanChats.map(mapServerConversation)]}))
+      update(prev=>({...prev,metrics:{totalApplicants:dash.totalApplicants,paidCount:dash.paidCount,unpaidCount:dash.unpaidCount,weeklyApplicants:dash.weeklyApplicants,weeklyPaid:dash.weeklyPaid,weeklyInquiries:dash.weeklyInquiries,monthlyRevenue:dash.monthlyRevenue},feeTrend:dash.feeTrend??[],operationRecommendations:dash.recommendations??[],adminMembers:members,adminParticipations,adminCancellations,adminEvents:mergeEvents(adminEvents),conversations:[...prev.conversations.filter(c=>c.type==='BOT'),...humanChats.map(mapServerConversation)]}))
     }catch(e){update(prev=>({...prev,serverError:e.message}))}
   }
   useEffect(()=>{(async()=>{await loadPublic();if(authApi.hasToken()){try{await hydratePrivate()}catch{}}else update(prev=>({...prev,authLoading:false}))})()},[])
@@ -194,6 +194,7 @@ export function AppStateProvider({children}){
   const log=(prev,action,to='/admin')=>[{id:`log-${nextId()}`,time:nowLabel(),actor:'관리자',action,to},...prev.auditLog].slice(0,80)
   const localNotify=(prev,n)=>[{id:`local-${nextId()}`,time:'방금 전',read:false,server:false,...n},...prev.notifications]
   const adminNotify=(prev,n)=>[{id:`ad-${nextId()}`,time:'방금 전',read:false,...n},...prev.adminNotifications]
+  const sendPromotionRecommendation=async(type,targetId)=>{const saved=await adminServerApi.sendPromotion(type,targetId);update(prev=>({...prev,operationRecommendations:prev.operationRecommendations.map(x=>x.key===saved.key?saved:x),auditLog:log(prev,`${saved.title} 대상 홍보 알림을 ${saved.recipientCount}명에게 발송했습니다.`)}));await hydrateAdmin().catch(()=>{});return saved}
   const markAdminNotificationRead=async id=>{const n=state.adminNotifications.find(x=>x.id===id);if(n?.server)try{await notificationApi.read(id)}catch{}update(prev=>({...prev,adminNotifications:prev.adminNotifications.map(x=>x.id===id?{...x,read:true}:x)}))}
   const markAllAdminNotificationsRead=async()=>{try{await notificationApi.readAll()}catch{}update(prev=>({...prev,adminNotifications:prev.adminNotifications.map(n=>({...n,read:true}))}))}
 
@@ -250,7 +251,7 @@ export function AppStateProvider({children}){
 
   const adminStats=useMemo(()=>{const ongoingEvents=state.events.filter(e=>e.status==='OPEN'||e.status==='ALWAYS').length;const paidCount=state.metrics.paidCount,unpaidCount=state.metrics.unpaidCount,total=paidCount+unpaidCount;return{ongoingEvents,totalApplicants:state.metrics.totalApplicants,paidCount,unpaidCount,paymentRate:total?Math.round((paidCount/total)*1000)/10:0,weeklyApplicants:state.metrics.weeklyApplicants,weeklyPaid:state.metrics.weeklyPaid,weeklyInquiries:state.metrics.weeklyInquiries,monthlyRevenue:state.metrics.monthlyRevenue}},[state.events,state.metrics])
   const resetDemoState=()=>{authApi.clear();localStorage.removeItem(STORAGE_KEY);setState({...initialState,authLoading:false})}
-  const value=useMemo(()=>({...state,adminStats,isFavorite:id=>state.favoriteIds.includes(Number(id)),isApplied:id=>state.applications.some(x=>x.eventId===Number(id)),login,signup,sendEmailCode,verifyEmailCode,logout,refreshMe,toggleFavorite,applyEvent,cancelEvent,markNotificationRead,markAllNotificationsRead,markAdminNotificationRead,markAllAdminNotificationsRead,uploadFeeMembers,updateMember,allowParticipationReapply,hydrateAdmin,loadPublic,loadCalendarMonth,addEvent,updateEvent,deleteEvent,addNotice,updateNotice,deleteNotice,addSurvey,updateSurvey,deleteSurvey,submitSurvey,addCalendarItem,updateCalendarItem,deleteCalendarItem,updateAdminSettings,addSpending,updateSpending,deleteSpending,replyInquiry,updateProfile,sendBotMessage,escalateToHuman,sendHumanMessage,sendCouncilMessage,resetDemoState}),[state,adminStats])
+  const value=useMemo(()=>({...state,adminStats,isFavorite:id=>state.favoriteIds.includes(Number(id)),isApplied:id=>state.applications.some(x=>x.eventId===Number(id)),login,signup,sendEmailCode,verifyEmailCode,logout,refreshMe,toggleFavorite,applyEvent,cancelEvent,markNotificationRead,markAllNotificationsRead,markAdminNotificationRead,markAllAdminNotificationsRead,sendPromotionRecommendation,uploadFeeMembers,updateMember,allowParticipationReapply,hydrateAdmin,loadPublic,loadCalendarMonth,addEvent,updateEvent,deleteEvent,addNotice,updateNotice,deleteNotice,addSurvey,updateSurvey,deleteSurvey,submitSurvey,addCalendarItem,updateCalendarItem,deleteCalendarItem,updateAdminSettings,addSpending,updateSpending,deleteSpending,replyInquiry,updateProfile,sendBotMessage,escalateToHuman,sendHumanMessage,sendCouncilMessage,resetDemoState}),[state,adminStats])
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>
 }
 export const useAppState=()=>{const value=useContext(AppStateContext);if(!value)throw new Error('useAppState must be used inside AppStateProvider');return value}

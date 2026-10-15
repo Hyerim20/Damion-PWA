@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
 import AdminShell from '../../components/admin/AdminShell'
 import StatusBadge from '../../components/common/StatusBadge'
 import { useAppState } from '../../state/AppStateContext'
@@ -10,7 +11,9 @@ function LineChart({data}){if(!data?.length)return <div style={{padding:'44px 12
 function Donut({paid,unpaid}){const total=paid+unpaid;const pct=total?paid/total*100:0;return <div className="admin-donut-wrap"><div className="admin-donut" style={{'--pct':`${pct}%`}}><div><strong>{pct.toFixed(1)}%</strong><span>납부율</span></div></div><div className="admin-donut-legend"><span><i className="paid"/>납부자 <b>{paid.toLocaleString()}명</b></span><span><i className="unpaid"/>미납부자 <b>{unpaid.toLocaleString()}명</b></span></div></div>}
 
 export default function AdminDashboardPage(){
-  const{adminStats,feeTrend,calendarItems,conversations,inquiries,notices,events,auditLog}=useAppState()
+  const{adminStats,feeTrend,calendarItems,conversations,inquiries,notices,events,auditLog,operationRecommendations,sendPromotionRecommendation}=useAppState()
+  const[sending,setSending]=useState('');const[recommendationMessage,setRecommendationMessage]=useState('');const[recommendationError,setRecommendationError]=useState('')
+  const sendPromotion=async item=>{setSending(item.key);setRecommendationMessage('');setRecommendationError('');try{const saved=await sendPromotionRecommendation(item.type,item.targetId);setRecommendationMessage(`${saved.recipientCount}명의 미참여자에게 알림을 보냈습니다. 이제 참여 증가량을 자동으로 추적합니다.`)}catch(e){setRecommendationError(e.message)}finally{setSending('')}}
   const human=conversations.filter(c=>c.type==='HUMAN')
   const recentInquiries=[...human.map(c=>({id:c.id,title:c.title,status:c.status,time:c.updatedAt,to:'/admin/inquiries'})),...inquiries.map(q=>({id:q.id,title:q.title,status:q.status,time:q.updatedAt??q.time,to:'/admin/inquiries'}))].slice(0,5)
   const upcoming=[...calendarItems].filter(x=>new Date(x.startsAt)>=new Date(Date.now()-86400000)).sort((a,b)=>new Date(a.startsAt)-new Date(b.startsAt)).slice(0,5)
@@ -22,6 +25,18 @@ export default function AdminDashboardPage(){
       <div className="admin-section-card admin-kpi"><span>납부율</span><strong>{adminStats.paymentRate}%</strong><small className="kpi-delta">이번주 +{adminStats.weeklyPaid}명 인증</small><Link to="/admin/members">상세 통계 →</Link></div>
       <div className="admin-section-card admin-kpi"><span>미납부자 수</span><strong className="red-highlight">{adminStats.unpaidCount.toLocaleString()}명</strong><small className="kpi-muted">전체 {adminStats.paidCount+adminStats.unpaidCount}명 기준</small><Link to="/admin/members">미납부자 명단 →</Link></div>
     </div>
+    <section className="admin-section-card proactive-recommendations">
+      <div className="admin-section-card__head"><div><h2>운영 추천</h2><span className="section-subtitle">신청률·마감일·응답률을 분석해 지금 필요한 행동을 먼저 알려드립니다.</span></div><span className="proactive-count">{operationRecommendations.filter(x=>!x.sent).length}건 확인 필요</span></div>
+      <div className="admin-section-card__body">
+        {recommendationMessage&&<div className="admin-action-message">{recommendationMessage}</div>}
+        {recommendationError&&<div className="admin-form-error">{recommendationError}</div>}
+        {!operationRecommendations.length?<div className="proactive-empty"><strong>현재 필요한 운영 조치가 없습니다.</strong><span>이벤트와 설문의 참여 흐름을 계속 확인하고 있습니다.</span></div>:<div className="proactive-list">{operationRecommendations.map(item=><article className={`proactive-item ${item.sent?'proactive-item--sent':''}`} key={item.key}>
+          <div className={`proactive-signal proactive-signal--${String(item.severity).toLowerCase()}`}>{item.sent?'성과 추적 중':item.severity==='CRITICAL'?'마감 임박':'참여 저조'}</div>
+          <div className="proactive-copy"><div><span>{item.type==='EVENT'?'이벤트':'설문'}</span><h3>{item.title}</h3></div><p>{item.reason}</p><div className="proactive-progress"><div><i style={{width:`${Math.min(100,item.rate)}%`}}/></div><b>{item.metricLabel} {item.rate}%</b><span>{item.currentCount}/{item.targetCount}명</span></div>{item.sent&&<div className="proactive-result"><span>발송 대상 <b>{item.recipientCount}명</b></span><span>발송 당시 <b>{item.baselineCount}명</b></span><span>발송 후 증가 <b className="increase">+{item.increaseCount}명</b></span></div>}</div>
+          <div className="proactive-actions"><Link to={item.targetUrl}>상세 보기</Link>{item.sent?<span>{new Date(item.sentAt).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})} 발송</span>:<button className="admin-primary" disabled={sending===item.key} onClick={()=>sendPromotion(item)}>{sending===item.key?'발송 중...':'미참여자에게 알림 보내기'}</button>}</div>
+        </article>)}</div>}
+      </div>
+    </section>
     <div className="admin-dashboard-main admin-dashboard-main--analytics">
       <section className="admin-section-card"><div className="admin-section-card__head"><div><h2>납부 현황 / 수납 추이</h2><span className="section-subtitle">최근 6일 · 누적 수납액</span></div><Link to="/admin/members">상세 보기 →</Link></div><div className="admin-section-card__body"><LineChart data={feeTrend}/><div className="chart-summary"><span>현재 누적 수납 <b>{fmtMoney(adminStats.monthlyRevenue)}</b></span><span>이번주 납부 인증 <b>+{adminStats.weeklyPaid}명</b></span></div></div></section>
       <section className="admin-section-card"><div className="admin-section-card__head"><h2>납부자 vs 미납부자</h2><Link to="/admin/members">명단 보기 →</Link></div><div className="admin-section-card__body"><Donut paid={adminStats.paidCount} unpaid={adminStats.unpaidCount}/></div></section>

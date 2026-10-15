@@ -2,6 +2,7 @@ import { deleteJson, getJson, patchJson, postForm, postJson, putJson } from './h
 
 export const adminServerApi={
   dashboard:()=>getJson('/admin/dashboard',true),
+  sendPromotion:(type,targetId)=>postJson(`/admin/dashboard/recommendations/${type}/${targetId}/notify`,{},true),
   events:()=>getJson('/admin/events',true),
   participations:(eventId=null)=>getJson(`/admin/participations${eventId?`?eventId=${eventId}`:''}`,true),
   cancellations:()=>getJson('/admin/participations/cancellations',true),
