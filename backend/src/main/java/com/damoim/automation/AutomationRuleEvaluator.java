@@ -16,4 +16,7 @@ public final class AutomationRuleEvaluator {
     public static boolean closingSoonNeedsSurveyPromotion(LocalDateTime end,LocalDateTime now,ApplicationProgress p){
         return end!=null&&!end.isBefore(now)&&!end.isAfter(now.plusHours(24))&&p.fillRate()<.6;
     }
+    public static boolean canResend(LocalDateTime lastSentAt,LocalDateTime now,Duration cooldown){
+        return lastSentAt==null||!now.isBefore(lastSentAt.plus(cooldown));
+    }
 }

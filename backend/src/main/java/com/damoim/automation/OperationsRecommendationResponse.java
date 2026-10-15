@@ -19,5 +19,8 @@ public record OperationsRecommendationResponse(
     long recipientCount,
     long baselineCount,
     long increaseCount,
+    long sendCount,
+    boolean canResend,
+    LocalDateTime nextSendAt,
     String targetUrl
 ) {}

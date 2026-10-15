@@ -27,4 +27,9 @@ class AutomationRuleEvaluatorTest {
   assertTrue(AutomationRuleEvaluator.closingSoonNeedsSurveyPromotion(now.plusHours(20),now,new AutomationRuleEvaluator.ApplicationProgress(.9,.55)));
   assertFalse(AutomationRuleEvaluator.closingSoonNeedsSurveyPromotion(now.plusHours(20),now,new AutomationRuleEvaluator.ApplicationProgress(.9,.65)));
  }
+ @Test void promotionCanBeSentAgainAfterCooldown(){
+  var sent=LocalDateTime.of(2026,9,9,12,0);
+  assertFalse(AutomationRuleEvaluator.canResend(sent,sent.plusHours(23),java.time.Duration.ofHours(24)));
+  assertTrue(AutomationRuleEvaluator.canResend(sent,sent.plusHours(24),java.time.Duration.ofHours(24)));
+ }
 }

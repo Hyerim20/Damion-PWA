@@ -4,9 +4,10 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "promotion_campaigns",
-    uniqueConstraints = @UniqueConstraint(name = "uk_promotion_campaign_target", columnNames = {"campaign_type", "target_id"}),
-    indexes = @Index(name = "idx_promotion_campaign_sent", columnList = "sent_at"))
+@Table(name = "promotion_campaigns", indexes = {
+    @Index(name = "idx_promotion_campaign_sent", columnList = "sent_at"),
+    @Index(name = "idx_promotion_campaign_target", columnList = "campaign_type,target_id")
+})
 public class PromotionCampaign {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

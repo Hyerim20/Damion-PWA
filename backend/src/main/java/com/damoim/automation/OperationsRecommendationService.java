@@ -18,10 +18,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.*;
 
 @Service
 public class OperationsRecommendationService {
+    private static final Duration RESEND_COOLDOWN = Duration.ofHours(24);
     private static final List<ParticipationStatus> ACTIVE = List.of(
         ParticipationStatus.APPLIED, ParticipationStatus.PAYMENT_REQUIRED, ParticipationStatus.PAID
     );
@@ -47,7 +49,7 @@ public class OperationsRecommendationService {
         LocalDateTime now = LocalDateTime.now();
         Map<String, OperationsRecommendationResponse> result = new LinkedHashMap<>();
         Map<String, PromotionCampaign> sent = new HashMap<>();
-        campaigns.findTop20ByOrderBySentAtDesc().forEach(c -> sent.put(key(c.getCampaignType(), c.getTargetId()), c));
+        campaigns.findTop100ByOrderBySentAtDesc().forEach(c -> sent.putIfAbsent(key(c.getCampaignType(), c.getTargetId()), c));
 
         for (Event event : events.findAll()) {
             PromotionCampaign campaign = sent.get(key("EVENT", event.getId()));
@@ -72,9 +74,11 @@ public class OperationsRecommendationService {
     public OperationsRecommendationResponse send(String rawType, Long targetId) {
         String type = rawType == null ? "" : rawType.toUpperCase(Locale.ROOT);
         if (!type.equals("EVENT") && !type.equals("SURVEY")) throw new IllegalArgumentException("지원하지 않는 홍보 유형입니다.");
-        if (campaigns.findByCampaignTypeAndTargetId(type, targetId).isPresent()) throw new IllegalStateException("이미 홍보 알림을 발송했습니다.");
-
         LocalDateTime now = LocalDateTime.now();
+        PromotionCampaign previous = campaigns.findTopByCampaignTypeAndTargetIdOrderBySentAtDesc(type, targetId);
+        if (previous != null && !AutomationRuleEvaluator.canResend(previous.getSentAt(), now, RESEND_COOLDOWN)) {
+            throw new IllegalStateException("같은 대상에는 24시간 후 다시 알림을 보낼 수 있습니다. 다음 발송 가능: " + formatDeadline(previous.getSentAt().plus(RESEND_COOLDOWN)));
+        }
         List<User> eligible = eligibleMembers();
         long baseline;
         List<User> recipients;
@@ -126,7 +130,7 @@ public class OperationsRecommendationService {
             : closing ? "마감까지 24시간 이내인데 신청률이 " + rate + "%입니다."
             : "신청 기간이 25% 이상 지났지만 신청률이 " + rate + "%입니다.";
         return response("EVENT", event.getId(), event.getTitle(), closing ? "CRITICAL" : "WARN", reason,
-            "신청률", rate, current, capacity, event.getApplyEndAt(), campaign, "/admin/events/" + event.getId());
+            "신청률", rate, current, capacity, event.getApplyEndAt(), campaign, active && (closing || low), now, "/admin/events/" + event.getId());
     }
 
     private OperationsRecommendationResponse surveyRecommendation(Survey survey, PromotionCampaign campaign, LocalDateTime now, long eligibleMembers, boolean includeSent) {
@@ -142,16 +146,19 @@ public class OperationsRecommendationService {
             : closing ? "마감까지 24시간 이내인데 응답률이 " + rate + "%입니다."
             : "설문 기간이 25% 이상 지났지만 응답률이 " + rate + "%입니다.";
         return response("SURVEY", survey.getId(), survey.getTitle(), closing ? "CRITICAL" : "WARN", reason,
-            "응답률", rate, current, eligibleMembers, survey.getEndAt(), campaign, "/admin/surveys/" + survey.getId() + "/results");
+            "응답률", rate, current, eligibleMembers, survey.getEndAt(), campaign, active && (closing || low), now, "/admin/surveys/" + survey.getId() + "/results");
     }
 
     private OperationsRecommendationResponse response(String type, Long id, String title, String severity, String reason,
                                                        String metric, int rate, long current, long target, LocalDateTime deadline,
-                                                       PromotionCampaign campaign, String targetUrl) {
+                                                       PromotionCampaign campaign, boolean stillNeedsPromotion, LocalDateTime now, String targetUrl) {
         long baseline = campaign == null ? current : campaign.getBaselineCount();
+        LocalDateTime nextSendAt = campaign == null ? null : campaign.getSentAt().plus(RESEND_COOLDOWN);
+        boolean canResend = campaign != null && stillNeedsPromotion && AutomationRuleEvaluator.canResend(campaign.getSentAt(), now, RESEND_COOLDOWN);
         return new OperationsRecommendationResponse(key(type, id), type, id, title, severity, reason, metric, rate,
             current, target, deadline, campaign != null, campaign == null ? null : campaign.getSentAt(),
-            campaign == null ? 0 : campaign.getRecipientCount(), baseline, Math.max(0, current - baseline), targetUrl);
+            campaign == null ? 0 : campaign.getRecipientCount(), baseline, Math.max(0, current - baseline),
+            campaigns.countByCampaignTypeAndTargetId(type, id), canResend, nextSendAt, targetUrl);
     }
 
     private List<User> eligibleMembers() {
