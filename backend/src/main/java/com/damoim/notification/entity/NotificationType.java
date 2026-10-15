@@ -9,5 +9,6 @@ public enum NotificationType {
     INQUIRY,
     SYSTEM,
     NOTICE,
-    FEE
+    FEE,
+    PROMOTION
 }

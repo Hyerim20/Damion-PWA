@@ -109,8 +109,7 @@ public class OperationsRecommendationService {
         }
 
         PromotionCampaign campaign = campaigns.save(new PromotionCampaign(type, targetId, baseline, recipients.size()));
-        NotificationType notificationType = type.equals("EVENT") ? NotificationType.EVENT : NotificationType.SURVEY;
-        recipients.forEach(user -> notifications.create(user, title, body, notificationType, targetUrl));
+        recipients.forEach(user -> notifications.create(user, title, body, NotificationType.PROMOTION, targetUrl));
         return type.equals("EVENT")
             ? eventRecommendation(events.findById(targetId).orElseThrow(), campaign, now, true)
             : surveyRecommendation(surveys.findById(targetId).orElseThrow(), campaign, now, eligible.size(), true);
