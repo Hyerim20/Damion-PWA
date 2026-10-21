@@ -27,6 +27,10 @@ public class OperationsRecommendationService {
     private static final List<ParticipationStatus> ACTIVE = List.of(
         ParticipationStatus.APPLIED, ParticipationStatus.PAYMENT_REQUIRED, ParticipationStatus.PAID
     );
+    private static final List<ParticipationStatus> PROMOTION_EXCLUDED = List.of(
+        ParticipationStatus.APPLIED, ParticipationStatus.PAYMENT_REQUIRED, ParticipationStatus.PAID,
+        ParticipationStatus.WAITING
+    );
     private final PromotionCampaignRepository campaigns;
     private final EventRepository events;
     private final SurveyRepository surveys;
@@ -91,7 +95,8 @@ public class OperationsRecommendationService {
             if (eventRecommendation(event, null, now, false) == null) throw new IllegalStateException("현재 홍보가 필요한 이벤트가 아닙니다.");
             baseline = participations.countByEventIdAndStatusIn(targetId, ACTIVE);
             Set<Long> already = new HashSet<>();
-            participations.findAll().stream().filter(p -> p.getEvent().getId().equals(targetId)).forEach(p -> already.add(p.getUser().getId()));
+            participations.findByEventIdAndStatusIn(targetId, PROMOTION_EXCLUDED)
+                .forEach(p -> already.add(p.getUser().getId()));
             recipients = eligible.stream().filter(u -> !already.contains(u.getId())).toList();
             title = event.getTitle() + " 신청 마감 안내";
             body = "아직 신청하지 않았다면 행사 내용과 신청 기간을 확인해 보세요. 마감: " + formatDeadline(event.getApplyEndAt());

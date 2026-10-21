@@ -64,10 +64,18 @@ export function AppStateProvider({children}){
   useEffect(()=>{
     if(!state.session.loggedIn)return
     const admin=state.session.user?.role==='ADMIN'
-    return openNotificationStream(n=>{
+    const receive=n=>{
       update(prev=>admin?{...prev,adminNotifications:[mapAdminNotification(n),...prev.adminNotifications.filter(x=>x.id!==n.id)]}:{...prev,notifications:[mapNotification(n),...prev.notifications.filter(x=>x.id!==n.id)]})
       if(!admin&&n.type==='FEE')userApi.me().then(user=>update(prev=>({...prev,session:{loggedIn:true,user}}))).catch(()=>{})
-    },()=>{})
+    }
+    const closeStream=openNotificationStream(receive,()=>{})
+    const refresh=()=>notificationApi.all().then(items=>update(prev=>admin
+      ?{...prev,adminNotifications:items.map(mapAdminNotification)}
+      :{...prev,notifications:items.map(mapNotification)})).catch(()=>{})
+    const poll=setInterval(refresh,10000)
+    const onFocus=()=>refresh()
+    window.addEventListener('focus',onFocus)
+    return()=>{closeStream?.();clearInterval(poll);window.removeEventListener('focus',onFocus)}
   },[state.session.loggedIn,state.session.user?.id,state.session.user?.role])
   useEffect(()=>{
     if(!state.session.loggedIn||state.session.user?.role!=='ADMIN')return
@@ -185,6 +193,7 @@ export function AppStateProvider({children}){
   }
   const markNotificationRead=async id=>{const n=state.notifications.find(x=>x.id===id);if(n?.server)try{await notificationApi.read(id)}catch{}update(prev=>({...prev,notifications:prev.notifications.map(x=>x.id===id?{...x,read:true}:x)}))}
   const markAllNotificationsRead=async()=>{if(state.session.loggedIn)try{await notificationApi.readAll()}catch{}update(prev=>({...prev,notifications:prev.notifications.map(n=>({...n,read:true}))}))}
+  const sendPromotionPreview=async()=>{const n=mapNotification(await notificationApi.promotionPreview());update(prev=>({...prev,notifications:[n,...prev.notifications.filter(x=>x.id!==n.id)]}));return n}
   const updateProfile=async data=>{const user=await userApi.updateProfile({...data,grade:data.grade??state.session.user.grade??''});update(prev=>({...prev,session:{loggedIn:true,user}}));return user}
 
   const uploadFeeMembers=async file=>{const result=await adminServerApi.uploadFeeCsv(file);await refreshMe().catch(()=>{});await hydrateAdmin();return result}
@@ -251,7 +260,7 @@ export function AppStateProvider({children}){
 
   const adminStats=useMemo(()=>{const ongoingEvents=state.events.filter(e=>e.status==='OPEN'||e.status==='ALWAYS').length;const paidCount=state.metrics.paidCount,unpaidCount=state.metrics.unpaidCount,total=paidCount+unpaidCount;return{ongoingEvents,totalApplicants:state.metrics.totalApplicants,paidCount,unpaidCount,paymentRate:total?Math.round((paidCount/total)*1000)/10:0,weeklyApplicants:state.metrics.weeklyApplicants,weeklyPaid:state.metrics.weeklyPaid,weeklyInquiries:state.metrics.weeklyInquiries,monthlyRevenue:state.metrics.monthlyRevenue}},[state.events,state.metrics])
   const resetDemoState=()=>{authApi.clear();localStorage.removeItem(STORAGE_KEY);setState({...initialState,authLoading:false})}
-  const value=useMemo(()=>({...state,adminStats,isFavorite:id=>state.favoriteIds.includes(Number(id)),isApplied:id=>state.applications.some(x=>x.eventId===Number(id)),login,signup,sendEmailCode,verifyEmailCode,logout,refreshMe,toggleFavorite,applyEvent,cancelEvent,markNotificationRead,markAllNotificationsRead,markAdminNotificationRead,markAllAdminNotificationsRead,sendPromotionRecommendation,uploadFeeMembers,updateMember,allowParticipationReapply,hydrateAdmin,loadPublic,loadCalendarMonth,addEvent,updateEvent,deleteEvent,addNotice,updateNotice,deleteNotice,addSurvey,updateSurvey,deleteSurvey,submitSurvey,addCalendarItem,updateCalendarItem,deleteCalendarItem,updateAdminSettings,addSpending,updateSpending,deleteSpending,replyInquiry,updateProfile,sendBotMessage,escalateToHuman,sendHumanMessage,sendCouncilMessage,resetDemoState}),[state,adminStats])
+  const value=useMemo(()=>({...state,adminStats,isFavorite:id=>state.favoriteIds.includes(Number(id)),isApplied:id=>state.applications.some(x=>x.eventId===Number(id)),login,signup,sendEmailCode,verifyEmailCode,logout,refreshMe,toggleFavorite,applyEvent,cancelEvent,markNotificationRead,markAllNotificationsRead,sendPromotionPreview,markAdminNotificationRead,markAllAdminNotificationsRead,sendPromotionRecommendation,uploadFeeMembers,updateMember,allowParticipationReapply,hydrateAdmin,loadPublic,loadCalendarMonth,addEvent,updateEvent,deleteEvent,addNotice,updateNotice,deleteNotice,addSurvey,updateSurvey,deleteSurvey,submitSurvey,addCalendarItem,updateCalendarItem,deleteCalendarItem,updateAdminSettings,addSpending,updateSpending,deleteSpending,replyInquiry,updateProfile,sendBotMessage,escalateToHuman,sendHumanMessage,sendCouncilMessage,resetDemoState}),[state,adminStats])
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>
 }
 export const useAppState=()=>{const value=useContext(AppStateContext);if(!value)throw new Error('useAppState must be used inside AppStateProvider');return value}

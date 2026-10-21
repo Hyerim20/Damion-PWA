@@ -30,6 +30,18 @@ public class NotificationService {
         return saved;
     }
 
+    @Transactional
+    public NotificationResponse createPromotionPreview() {
+        Notification saved = create(
+            currentUser.requireUser(),
+            "행사 추천 알림 미리보기",
+            "참여가 필요한 행사나 설문이 생기면 이런 팝업으로 알려드려요.",
+            NotificationType.PROMOTION,
+            "/events"
+        );
+        return NotificationResponse.from(saved);
+    }
+
     @Transactional(readOnly = true)
     public List<NotificationResponse> allMine() {
         return repository.findByUserIdOrderByCreatedAtDesc(currentUser.requireUserId()).stream().map(NotificationResponse::from).toList();

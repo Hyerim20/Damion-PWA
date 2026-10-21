@@ -21,6 +21,7 @@ public class NotificationController {
     @GetMapping public ApiResponse<List<NotificationResponse>> all(){ return ApiResponse.ok(service.allMine()); }
     @GetMapping("/unread-preview") public ApiResponse<List<NotificationResponse>> preview(){ return ApiResponse.ok(service.unreadPreview()); }
     @GetMapping("/unread-count") public ApiResponse<Map<String,Long>> count(){ return ApiResponse.ok(Map.of("count", service.unreadCount())); }
+    @PostMapping("/promotion-preview") public ApiResponse<NotificationResponse> promotionPreview(){ return ApiResponse.ok(service.createPromotionPreview()); }
     @PatchMapping("/{id}/read") public ApiResponse<Void> read(@PathVariable Long id){ service.markRead(id); return ApiResponse.ok(null); }
     @PatchMapping("/read-all") public ApiResponse<Void> readAll(){ service.markAllRead(); return ApiResponse.ok(null); }
 }
