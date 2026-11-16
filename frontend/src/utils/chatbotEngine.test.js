@@ -144,3 +144,13 @@ test('an event listed by the bot is not mistaken for the event the user named',(
   assert.doesNotMatch(answer.text,/학생회비/)
   assert.deepEqual(answer.choices,['MT'])
 })
+
+test('a month with no new events still shows deadlines and ongoing items in that month',()=>{
+  const y=new Date().getFullYear()
+  const pastMt={id:1,title:'MT',status:'OPEN',startAt:`${y}-09-29T23:54:00`,endAt:`${y}-09-30T23:54:00`,applyEndAt:`${y}-11-20T23:54:00`}
+  const fee={id:4,title:'학생회비 납부',status:'ALWAYS',startAt:`${y}-09-14T00:00:00`,endAt:`${y+1}-01-14T00:00:00`,applyEndAt:`${y+1}-01-14T00:00:00`}
+  const answer=answerChatbot('11월 행사가 무엇이 있는가?',{events:[pastMt,fee]})
+  assert.match(answer.text,/11월에 열리는 행사는 없습니다/)
+  assert.match(answer.text,/신청이 마감되는 행사\n• MT · 신청 마감 11월 20일/)
+  assert.match(answer.text,/진행 중\n• 학생회비 납부/)
+})

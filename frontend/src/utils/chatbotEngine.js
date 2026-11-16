@@ -110,10 +110,23 @@ function monthEvents(text,events,now=new Date()){
   const match=text.match(/(\d{1,2})\s*월/)
   const month=match?Number(match[1]):text.includes('이번 달')||text.includes('이번달')?now.getMonth()+1:text.includes('다음 달')||text.includes('다음달')?(now.getMonth()+1)%12+1:null
   if(!month||month<1||month>12)return null
-  // 올해 그 달에 행사가 없으면 내년 같은 달을 찾는다 (12월에 "1월 행사"를 묻는 경우).
-  const inYear=year=>events.filter(event=>{const date=new Date(event.startAt);return date.getMonth()+1===month&&date.getFullYear()===year}).sort((a,b)=>new Date(a.startAt)-new Date(b.startAt))
-  const thisYear=inYear(now.getFullYear()),inMonth=thisYear.length?thisYear:inYear(now.getFullYear()+1)
-  return response('schedule',`${month}월 행사`,inMonth.length?inMonth.map(event=>`• ${event.title} · ${formatDate(event.startAt)}${event.location?` · ${event.location}`:''}`).join('\n'):`${month}월에 등록된 행사가 없습니다.`,{label:'캘린더 확인',to:'/calendar'})
+  // 그 달에 '열리는' 행사, 그 달에 신청이 마감되는 행사, 그 달에도 계속 진행 중인 항목을 나눠 보여 준다.
+  const monthOf=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?null:date.getFullYear()*12+date.getMonth()}
+  const build=year=>{
+    const key=year*12+month-1
+    const starts=events.filter(e=>monthOf(e.startAt)===key)
+    const closes=events.filter(e=>monthOf(e.applyEndAt)===key&&!starts.includes(e)&&String(e.status).toUpperCase()!=='ALWAYS')
+    const ongoing=events.filter(e=>!starts.includes(e)&&!closes.includes(e)&&monthOf(e.startAt)<key&&monthOf(e.endAt)>=key)
+    return {starts,closes,ongoing}
+  }
+  const sort=list=>[...list].sort((x,y)=>new Date(x.startAt)-new Date(y.startAt))
+  let found=build(now.getFullYear())
+  if(!found.starts.length&&!found.closes.length&&!found.ongoing.length)found=build(now.getFullYear()+1)
+  const lines=[]
+  lines.push(found.starts.length?sort(found.starts).map(e=>`• ${e.title} · ${formatDate(e.startAt)}${e.location?` · ${e.location}`:''}`).join('\n'):`${month}월에 열리는 행사는 없습니다.`)
+  if(found.closes.length)lines.push(`${month}월에 신청이 마감되는 행사\n${found.closes.map(e=>`• ${e.title} · 신청 마감 ${formatDate(e.applyEndAt)} (행사일 ${formatDate(e.startAt)})`).join('\n')}`)
+  if(found.ongoing.length)lines.push(`${month}월에도 진행 중\n${found.ongoing.map(e=>`• ${e.title} · ${formatDate(e.endAt)}까지`).join('\n')}`)
+  return response('schedule',`${month}월 행사`,lines.join('\n\n'),{label:'캘린더 확인',to:'/calendar'})
 }
 function answerFor(intent,event,context){
   const application=(context.applications??[]).find(item=>Number(item.eventId)===Number(event.id))??null
