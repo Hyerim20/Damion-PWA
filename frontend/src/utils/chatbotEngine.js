@@ -138,7 +138,8 @@ function overviewAnswer(text){
 
 export function answerChatbot(question,context={}){
   const current=normalize(question)
-  const recent=normalize((context.recentMessages??[]).map(message=>message.text).join(' '))
+  // 챗봇이 보여 준 행사 목록까지 읽으면 사용자가 말하지 않은 행사를 고르게 된다. 사용자 말만 본다.
+  const recent=normalize((context.recentMessages??[]).filter(message=>message.role!=='assistant').map(message=>message.text).join(' '))
   const full=`${recent} ${current}`.trim()
   const events=context.events??[],applications=context.applications??[],surveys=context.surveys??[]
   const event=targetEvent(full,events)??looseEvent(current,events)
@@ -164,6 +165,10 @@ export function answerChatbot(question,context={}){
   if(context.pending?.intent){
     const picked=nameInCurrent??pickPending(current,context.pending,events)
     if(picked)return answerFor(context.pending.intent,picked,context)
+    // 질문이 아니라 짧은 답인데 목록에 없으면, 다른 행사를 고르지 말고 목록을 다시 보여 준다.
+    const candidates=context.pending.eventIds.map(id=>events.find(e=>Number(e.id)===Number(id))).filter(Boolean)
+    if(candidates.length&&current.length<=20&&!hasAny(current,[...EVENT_QUESTION,'결제','대기','설문','투표','회비','로그인','공지','학생회','?']))
+      return {...askWhichEvent(context.pending.intent,candidates,`'${question.trim()}'은(는) 목록에 없는 행사예요. 아래 행사 중에서 골라 주세요.`),title:'목록에서 골라 주세요'}
   }
 
   const month=hasAny(current,['행사','일정','이벤트','뭐 있','무엇이 있','뭐가 있'])&&monthEvents(current,events)

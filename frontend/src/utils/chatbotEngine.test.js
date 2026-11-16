@@ -133,3 +133,14 @@ test('a single price is stated once when members and non-members pay the same',(
   const goods={id:5,title:'과잠 공동구매',status:'OPEN',startAt:'2099-12-15T18:00:00',paidPrice:68000,unpaidPrice:68000}
   assert.match(answerChatbot('과잠 얼마야?',{events:[goods]}).text,/참가비는 68,000원입니다/)
 })
+
+test('an event listed by the bot is not mistaken for the event the user named',()=>{
+  const fee={id:6,title:'학생회비 납부',status:'ALWAYS',startAt:'2026-01-01T00:00:00'}
+  const recentMessages=[{role:'user',text:'환불 규정 알려줘'},{role:'assistant',text:'1. MT\n2. 학생회비 납부'}]
+  const pending={intent:'refund',eventIds:[1]}
+  const answer=answerChatbot('개강파티',{events:[mt,fee],recentMessages,pending})
+  assert.equal(answer.title,'목록에서 골라 주세요')
+  assert.match(answer.text,/'개강파티'은\(는\) 목록에 없는 행사/)
+  assert.doesNotMatch(answer.text,/학생회비/)
+  assert.deepEqual(answer.choices,['MT'])
+})
