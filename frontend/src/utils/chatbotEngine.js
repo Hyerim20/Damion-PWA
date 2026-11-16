@@ -36,18 +36,92 @@ function surveyPhase(survey,now=Date.now()){
 function targetEvent(text,events=[]){
   return [...events].filter(event=>event?.title&&text.includes(normalize(event.title))).sort((a,b)=>b.title.length-a.title.length)[0]??null
 }
+// '과잠 공동구매'를 '과잠'이라고만 불러도 찾는다. 다른 뜻과 헷갈리지 않게, 행사에 대한 질문 단어가 있을 때만 쓴다.
+const EVENT_QUESTION=['언제','어디','장소','시간','마감','얼마','가격','참가비','비용','환불','취소','신청','일정','날짜']
+function looseEvent(text,events=[]){
+  if(!hasAny(text,EVENT_QUESTION))return null
+  const hits=events.filter(event=>{const head=normalize(event?.title).split(' ')[0];return head.length>=2&&text.includes(head)})
+  return hits.length===1?hits[0]:null
+}
 function relatedApplication(event,applications=[]){
   if(event)return applications.find(item=>Number(item.eventId)===Number(event.id))??null
-  return applications[0]??null
+  return null
 }
 function applicationLine(application){
   if(!application)return null
   if(application.status==='WAITING')return `${application.title}은(는) 현재 대기 ${application.waitingPosition??'-'}번입니다.`
   if(application.status==='PAYMENT_REQUIRED')return `${application.title}은(는) 자리 배정 후 결제가 필요합니다.${application.paymentDeadline?` 결제 기한은 ${formatDate(application.paymentDeadline)}입니다.`:''}`
-  if(application.status==='PAID')return `${application.title}은(는) 결제까지 완료되었습니다.`
+  if(application.status==='PAID')return `${application.title}은(는) 결제까지 완료되었습니다.${application.amount?` (결제 금액 ${Number(application.amount).toLocaleString('ko-KR')}원)`:''}`
   if(application.status==='APPLIED')return `${application.title}은(는) 신청이 완료되었습니다.`
   return `${application.title}의 현재 상태는 ${application.status}입니다.`
 }
+const won=value=>`${Number(value||0).toLocaleString('ko-KR')}원`
+const DAY=86400000
+const ACTIVE=['APPLIED','PAYMENT_REQUIRED','PAID','WAITING']
+// 서버 RefundPolicy.java와 같은 규칙: 행사 시작 7일 전까지 100%, 1일 전까지 70%, 그 뒤 0%.
+export function refundRate(startAt,now=Date.now()){
+  const left=new Date(startAt).getTime()-now
+  if(!Number.isFinite(left))return null
+  return left>=7*DAY?100:left>=DAY?70:0
+}
+const eventLabel=event=>`${event.title}${event.startAt?` (${formatDate(event.startAt)})`:''}`
+// 행사를 특정하지 못했을 때: 후보를 번호로 보여 주고, 다음 답변에서 고를 수 있게 pending을 남긴다.
+function askWhichEvent(intent,candidates,question){
+  const list=candidates.slice(0,6)
+  return {...response(intent==='refund'?'payment':'schedule','어떤 행사인지 알려주세요',`${question}\n${list.map((event,index)=>`${index+1}. ${eventLabel(event)}`).join('\n')}\n행사 이름이나 번호로 답해 주세요.`),pending:{intent,eventIds:list.map(event=>event.id)},choices:list.map(event=>event.title)}
+}
+function pickPending(text,pending,events){
+  const candidates=pending.eventIds.map(id=>events.find(event=>Number(event.id)===Number(id))).filter(Boolean)
+  const byTitle=targetEvent(text,candidates)
+  if(byTitle)return byTitle
+  const ordinal=['첫','두','세','네','다섯','여섯'].findIndex(word=>text.includes(`${word} 번째`)||text.includes(`${word}번째`))
+  const number=text.match(/^(\d)\s*(번|번째)?\s*(이요|요|행사)?[.!]?$/)
+  const index=number?Number(number[1])-1:ordinal
+  return index>=0?candidates[index]??null:null
+}
+function priceAnswer(event,user){
+  const paid=Number(event.paidPrice||0),unpaid=Number(event.unpaidPrice||0)
+  const link={label:`${event.title} 상세 보기`,to:`/events/${event.id}`}
+  // '학생회비 납부'처럼 상시 진행 항목은 신청 행사가 아니라 0원이 "무료"라는 뜻이 아니다.
+  if(String(event.status).toUpperCase()==='ALWAYS')return response('account',`${event.title} 안내`,`${event.title}은(는) 참가비가 있는 신청 행사가 아니라 상태를 확인하는 항목이라 금액이 등록되어 있지 않습니다. 정확한 금액은 학생회 상담으로 문의해 주세요.`,link)
+  if(paid===unpaid)return response('schedule',`${event.title} 참가비`,`${event.title} 참가비는 ${paid?won(paid):'무료'}입니다. 학생회비 납부 여부와 관계없이 같습니다.`,link)
+  if(!paid&&!unpaid)return response('schedule',`${event.title} 참가비`,`${event.title}은(는) 무료 행사입니다.`,{label:`${event.title} 상세 보기`,to:`/events/${event.id}`})
+  const mine=user?`\n회원님은 학생회비 ${user.feePaid?`납부자로 확인되어 ${won(paid)}`:`납부가 확인되지 않아 ${won(unpaid)}`}입니다.`:''
+  return response('schedule',`${event.title} 참가비`,`학생회비 납부자: ${won(paid)}\n미납부자: ${won(unpaid)}${mine}${event.requireFeePaid?'\n이 행사는 학생회비 납부자만 신청할 수 있습니다.':''}`,{label:`${event.title} 상세 보기`,to:`/events/${event.id}`})
+}
+function deadlineAnswer(event){
+  const phase=eventPhase(event)
+  const state={OPEN:'현재 신청할 수 있습니다.',SCHEDULED:`아직 신청 전입니다.${event.applyStartAt?` 신청은 ${formatDate(event.applyStartAt)}부터입니다.`:''}`,CLOSED:'신청이 마감되었습니다.'}[phase]
+  return response('application',`${event.title} 신청 마감`,`${event.applyEndAt?`신청 마감: ${formatDate(event.applyEndAt)}`:'신청 마감일이 등록되어 있지 않습니다.'}\n${state}`,{label:`${event.title} 상세 보기`,to:`/events/${event.id}`})
+}
+function refundAnswer(event,application,now=Date.now()){
+  const start=new Date(event.startAt).getTime()
+  const action={label:'신청 내역에서 취소하기',to:'/mypage/applications'}
+  if(!Number.isFinite(start))return response('payment',`${event.title} 환불 규정`,'행사 시작일이 등록되지 않아 환불 금액을 계산할 수 없습니다. 학생회 상담으로 문의해 주세요.',action)
+  const rule=`• ${formatDate(start-7*DAY)}까지 취소: 100% 환불\n• ${formatDate(start-DAY)}까지 취소: 70% 환불\n• 그 이후 취소: 환불 없음`
+  const free=!Number(event.paidPrice||0)&&!Number(event.unpaidPrice||0)
+  let mine=''
+  if(free)mine='\n무료 행사라 환불할 금액은 없고, 신청 내역에서 취소만 하면 됩니다.'
+  else if(application?.status==='PAID'&&application.amount>0){const rate=refundRate(event.startAt,now);mine=`\n회원님은 ${won(application.amount)}을 결제했고, 지금 취소하면 ${rate}% 환불로 ${won(Math.floor(application.amount*rate/100))}을 돌려받습니다.`}
+  else if(application)mine='\n아직 결제 전이라 환불할 금액은 없고, 신청 내역에서 취소만 하면 됩니다.'
+  return response('payment',`${event.title} 환불 규정`,`행사 시작: ${formatDate(start)}\n${rule}${mine}`,action)
+}
+function monthEvents(text,events,now=new Date()){
+  const match=text.match(/(\d{1,2})\s*월/)
+  const month=match?Number(match[1]):text.includes('이번 달')||text.includes('이번달')?now.getMonth()+1:text.includes('다음 달')||text.includes('다음달')?(now.getMonth()+1)%12+1:null
+  if(!month||month<1||month>12)return null
+  // 올해 그 달에 행사가 없으면 내년 같은 달을 찾는다 (12월에 "1월 행사"를 묻는 경우).
+  const inYear=year=>events.filter(event=>{const date=new Date(event.startAt);return date.getMonth()+1===month&&date.getFullYear()===year}).sort((a,b)=>new Date(a.startAt)-new Date(b.startAt))
+  const thisYear=inYear(now.getFullYear()),inMonth=thisYear.length?thisYear:inYear(now.getFullYear()+1)
+  return response('schedule',`${month}월 행사`,inMonth.length?inMonth.map(event=>`• ${event.title} · ${formatDate(event.startAt)}${event.location?` · ${event.location}`:''}`).join('\n'):`${month}월에 등록된 행사가 없습니다.`,{label:'캘린더 확인',to:'/calendar'})
+}
+function answerFor(intent,event,context){
+  const application=(context.applications??[]).find(item=>Number(item.eventId)===Number(event.id))??null
+  if(intent==='price')return priceAnswer(event,context.user)
+  if(intent==='deadline')return deadlineAnswer(event)
+  return refundAnswer(event,application)
+}
+
 function overviewAnswer(text){
   const topic=CHATBOT_TOPICS.find(item=>text.includes(normalize(item.prompt)))
   if(!topic)return null
@@ -67,7 +141,7 @@ export function answerChatbot(question,context={}){
   const recent=normalize((context.recentMessages??[]).map(message=>message.text).join(' '))
   const full=`${recent} ${current}`.trim()
   const events=context.events??[],applications=context.applications??[],surveys=context.surveys??[]
-  const event=targetEvent(full,events)
+  const event=targetEvent(full,events)??looseEvent(current,events)
   const application=relatedApplication(event,applications)
   const overview=overviewAnswer(current)
   if(overview)return overview
@@ -82,7 +156,40 @@ export function answerChatbot(question,context={}){
   // '어디', '언제' 같은 말은 행사 이름이 있을 때만 일정 질문이다. 없으면 '학생회실 어디야?'도 일정 목록으로 답하게 된다.
   const scheduleIntent=hasAny(current,['일정','날짜','캘린더','마감','다가오는'])||(Boolean(event)&&hasAny(current,['언제','시간','장소','어디']))
 
+  const priceIntent=hasAny(current,['얼마','가격','참가비','비용','금액'])&&!refundIntent&&!paymentIntent
+  const deadlineIntent=hasAny(current,['마감'])
+  const nameInCurrent=targetEvent(current,events)
+
+  // 직전 답변에서 "어떤 행사인지" 물었으면, 이번 말은 그 답이다.
+  if(context.pending?.intent){
+    const picked=nameInCurrent??pickPending(current,context.pending,events)
+    if(picked)return answerFor(context.pending.intent,picked,context)
+  }
+
+  const month=hasAny(current,['행사','일정','이벤트','뭐 있','무엇이 있','뭐가 있'])&&monthEvents(current,events)
+  if(month)return month
+
+  if(priceIntent&&hasAny(current,['회비'])&&!nameInCurrent)return response('account','학생회비 금액','다모임에는 학생회비 금액이 등록되어 있지 않아 정확한 금액을 안내해 드릴 수 없습니다. 내 납부 상태는 마이페이지에서 확인할 수 있고, 금액은 학생회 상담으로 문의해 주세요.',{label:'마이페이지 확인',to:'/mypage'})
+
+  const fieldIntent=refundIntent&&!waitingIntent?'refund':priceIntent?'price':deadlineIntent?'deadline':null
+  if(fieldIntent){
+    if(event)return answerFor(fieldIntent,event,context)
+    const mine=applications.filter(item=>ACTIVE.includes(item.status)).map(item=>events.find(e=>Number(e.id)===Number(item.eventId))).filter(Boolean)
+    if(fieldIntent==='refund'){
+      if(mine.length===1)return answerFor('refund',mine[0],context)
+      if(mine.length>1)return askWhichEvent('refund',mine,'신청하신 행사가 여러 개예요. 어떤 행사의 환불 규정이 궁금하신가요?')
+      const upcoming=events.filter(e=>new Date(e.startAt).getTime()>Date.now()).sort((a,b)=>new Date(a.startAt)-new Date(b.startAt))
+      const general='환불은 행사 시작일을 기준으로 7일 전까지 100%, 1일 전까지 70%, 그 이후에는 환불되지 않습니다.'
+      return upcoming.length?{...askWhichEvent('refund',upcoming,`${general}
+어떤 행사인지 알려주시면 날짜와 금액을 정확히 알려 드릴게요.`)}:response('payment','환불 규정',general,{label:'신청 내역 보기',to:'/mypage/applications'})
+    }
+    const pool=events.filter(e=>eventPhase(e)!=='CLOSED'&&String(e.status).toUpperCase()!=='ALWAYS').sort((a,b)=>new Date(a.startAt)-new Date(b.startAt))
+    if(pool.length)return askWhichEvent(fieldIntent,pool,fieldIntent==='price'?'어떤 행사의 참가비가 궁금하신가요?':'어떤 행사의 신청 마감이 궁금하신가요?')
+    return response('schedule','어떤 행사인지 알려주세요','현재 신청할 수 있거나 예정된 행사가 없습니다.',{label:'전체 이벤트 보기',to:'/events'})
+  }
+
   if(paymentIntent){
+    if(!event&&applications.length)return response('payment','내 결제 상태',`${applications.slice(0,4).map(item=>`• ${applicationLine(item)}`).join('\n')}\n결제 승인 여부는 서버에 저장된 결제 상태를 기준으로 확인합니다.`,{label:'결제 내역 확인',to:'/mypage/payments'})
     if(application){
       const line=applicationLine(application)
       return response('payment','결제 상태 안내',`${line}\n결제 승인 여부는 성공 화면이 아니라 서버에 저장된 결제 상태를 기준으로 확인합니다.`,{label:'결제 내역 확인',to:'/mypage/payments'})
@@ -90,13 +197,10 @@ export function answerChatbot(question,context={}){
     return response('payment','결제 안내','유료 행사는 신청 후 자리가 배정되면 결제 버튼이 활성화됩니다. 결제 실패 시 새로고침으로 성공 처리하지 말고 결제 내역에서 상태를 먼저 확인해 주세요.',{label:'결제 내역 확인',to:'/mypage/payments'})
   }
 
-  if(refundIntent&&!waitingIntent){
-    const line=application?`${applicationLine(application)}\n`:''
-    return response('payment','취소·환불 안내',`${line}마이페이지 → 신청 내역 → 신청 취소에서 서버가 계산한 예상 환불액을 확인한 뒤 취소할 수 있습니다. 실제 환불액은 행사별 환불 규정과 행사 시작일까지 남은 시간을 기준으로 결정됩니다.`,{label:'신청 내역에서 확인',to:'/mypage/applications'})
-  }
-
   if(waitingIntent){
-    if(application?.status==='WAITING')return response('waitlist','현재 대기 순번',`${application.title}은(는) 현재 대기 ${application.waitingPosition??'-'}번입니다. 앞선 참가자가 취소하면 서버가 순서대로 한 명씩 승급하며 알림을 보내드립니다.`,{label:'대기 내역 확인',to:'/mypage/applications'})
+    if(refundIntent)return response('waitlist','대기 취소 안내','대기 취소는 마이페이지 → 신청 내역에서 할 수 있습니다. 대기 중에는 아직 결제 전이라 환불할 금액이 없고, 취소하면 다음 대기자의 순번이 앞당겨집니다.',{label:'신청 내역에서 취소하기',to:'/mypage/applications'})
+    const waiting=event?(application?.status==='WAITING'?[application]:[]):applications.filter(item=>item.status==='WAITING')
+    if(waiting.length)return response('waitlist','현재 대기 순번',`${waiting.map(item=>`${item.title}은(는) 현재 대기 ${item.waitingPosition??'-'}번입니다.`).join('\n')}\n앞선 참가자가 취소하면 서버가 순서대로 한 명씩 승급하며 알림을 보내드립니다.`,{label:'대기 내역 확인',to:'/mypage/applications'})
     return response('waitlist','대기자 안내','정원이 찬 행사에 신청하면 신청 시각 순서로 대기 번호가 발급됩니다. 자리가 생기면 다음 대기자 한 명이 자동 승급되고, 유료 행사는 정해진 시간 안에 결제해야 합니다.',{label:'내 신청 내역',to:'/mypage/applications'})
   }
 

@@ -65,6 +65,7 @@ export default function ChatbotPage(){
             {message.role==='assistant'&&message.topic&&message.topic!=='welcome'&&<small className="chat-answer-kind">AI 맞춤 안내</small>}
             {message.title&&<strong className="chat-answer-title">{message.title}</strong>}
             <p>{message.text}</p>
+            {message.choices?.length>0&&message.id===conversation.messages.at(-1)?.id&&<div className="escalation-actions">{message.choices.map(choice=><button type="button" key={choice} disabled={sending} onClick={()=>send(choice)}>{choice}</button>)}</div>}
             {message.action&&<Link className="chat-answer-link" to={message.action.to}>{message.action.label}<ArrowRight size={14}/></Link>}
             {message.escalationOffer&&<div className="escalation-actions"><button type="button" onClick={connect}><Headphones size={14}/>학생회 연결하기 <ArrowRight size={13}/></button><button type="button" onClick={()=>setSelectedTopic(null)}>도움말 메뉴 보기</button></div>}
           </div>
