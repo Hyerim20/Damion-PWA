@@ -15,6 +15,18 @@ export const tokenStore = {
   },
 }
 
+export const ADMIN_ONLY_MESSAGE =
+  '관리자 기능은 학생회 관리자 전용 주소에서만 이용할 수 있습니다. 학생회 컴퓨터에서 접속해 주세요.'
+
+export function friendlyError(response) {
+  if (response.status === 403)
+    return String(response.url).includes('/api/admin/')
+      ? ADMIN_ONLY_MESSAGE
+      : '접근 권한이 없습니다.'
+  if (response.status >= 500) return '서버에 잠시 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'
+  return `요청을 처리하지 못했습니다. (${response.status})`
+}
+
 async function parse(response) {
   const text = await response.text()
   let body = {}
@@ -22,7 +34,8 @@ async function parse(response) {
     try {
       body = JSON.parse(text)
     } catch {
-      body = { message: text }
+      // JSON이 아닌 응답(예: Nginx의 403 HTML 페이지)을 화면에 그대로 보여 주지 않는다.
+      body = { message: friendlyError(response) }
     }
   }
   if (!response.ok || body.success === false) {

@@ -63,3 +63,21 @@ test('temporary refresh failure preserves stored credentials', async () => {
   await assert.rejects(api.refreshAccessToken(), /network unavailable/)
   assert.equal(api.tokenStore.refresh(), 'valid')
 })
+
+test('non-JSON error pages become friendly Korean messages instead of raw HTML', async () => {
+  const { friendlyError, ADMIN_ONLY_MESSAGE } = await import(
+    'data:text/javascript,' + encodeURIComponent(source)
+  )
+  assert.equal(
+    friendlyError({ status: 403, url: 'https://x.dev/api/admin/events' }),
+    ADMIN_ONLY_MESSAGE,
+  )
+  assert.equal(
+    friendlyError({ status: 403, url: 'https://x.dev/api/events' }),
+    '접근 권한이 없습니다.',
+  )
+  assert.match(
+    friendlyError({ status: 502, url: 'https://x.dev/api/events' }),
+    /서버에 잠시 연결할 수 없습니다/,
+  )
+})
