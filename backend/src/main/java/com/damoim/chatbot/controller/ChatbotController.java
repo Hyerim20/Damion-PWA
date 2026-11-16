@@ -16,6 +16,6 @@ public class ChatbotController {
 
     @PostMapping("/messages")
     public ApiResponse<ChatbotResponse> answer(@Valid @RequestBody ChatbotRequest request) {
-        return ApiResponse.ok(service.answer(request.message()));
+        return ApiResponse.ok(service.answer(request.message(), request.history()));
     }
 }

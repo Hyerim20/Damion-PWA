@@ -237,7 +237,7 @@ export function AppStateProvider({children}){
     const q=text.trim();if(!q)return
     const id=conversationId||ensureBotConversation()
     const currentConversation=current.conversations.find(c=>String(c.id)===String(id))
-    const recentMessages=(currentConversation?.messages??[]).slice(-4)
+    const recentMessages=(currentConversation?.messages??[]).slice(-6)
     const previousTopic=[...recentMessages].reverse().find(message=>message.role==='assistant'&&message.topic)?.topic
     // 직전 챗봇 답변이 "어떤 행사인지" 물었으면 그 후보 목록을 넘긴다. 한 번 답하면 사라진다.
     const pending=[...recentMessages].reverse().find(message=>message.role==='assistant')?.pending
@@ -245,7 +245,7 @@ export function AppStateProvider({children}){
     update(prev=>({...prev,activeBotConversationId:id,conversations:prev.conversations.map(c=>String(c.id)===String(id)?{...c,updatedAt:nowLabel(),preview:q,messages:[...c.messages,{id:nextId(),role:'user',text:q,createdAt:nowLabel()}]}:c)}))
     // 규칙이 답할 수 있으면 규칙 답변 하나만 보여 준다. 규칙이 모를 때만 Gemini에게 묻고, Gemini도 실패하면 규칙의 안내 문구를 쓴다.
     const askGemini=!ruleAnswer.resolved&&ruleAnswer.topic!=='human'
-    const reply=askGemini?chatbotApi.send(q).then(r=>r?.resolved?{topic:'gemini',title:null,text:r.text,action:null,resolved:true}:ruleAnswer).catch(()=>ruleAnswer):Promise.resolve(ruleAnswer)
+    const reply=askGemini?chatbotApi.send(q,recentMessages.map(m=>`${m.role==='user'?'사용자':'챗봇'}: ${String(m.text??'').slice(0,500)}`)).then(r=>r?.resolved?{topic:'gemini',title:null,text:r.text,action:null,resolved:true}:ruleAnswer).catch(()=>ruleAnswer):Promise.resolve(ruleAnswer)
     return reply.then(answer=>{const timer=setTimeout(()=>update(prev=>({...prev,conversations:prev.conversations.map(c=>String(c.id)===String(id)?{...c,updatedAt:nowLabel(),preview:answer.text,messages:[...c.messages,{id:nextId(),role:'assistant',topic:answer.topic,title:answer.title,text:answer.text,action:answer.action,pending:answer.pending,choices:answer.choices,createdAt:nowLabel(),escalationOffer:!answer.resolved}]}:c),notifications:localNotify(prev,{title:'AI 챗봇 답변이 도착했습니다.',body:answer.text.slice(0,55),type:'CHATBOT',to:`/chatbot?conversation=${id}`})})),askGemini?0:450)
     timers.current.push(timer)})
   }
