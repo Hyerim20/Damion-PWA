@@ -26,7 +26,7 @@ export default function SchoolIdentityPage(){
    <button type="button" className="secondary-btn wide-btn" disabled={busy} onClick={async()=>{await logout();navigate('/login',{replace:true})}}>현재 계정에서 나가기 · 다른 계정으로 로그인</button>
    {Object.entries(fields).map(([key,label])=><label className="form-field" key={key}>
     {label}{['major','grade'].includes(key)&&<small>선택</small>}
-    <input value={form[key]} onChange={event=>setForm({...form,[key]:event.target.value})} placeholder={key==='phone'?'010-0000-0000':''}/>
+    {key==='grade'?<select value={form.grade} onChange={event=>setForm({...form,grade:event.target.value})}><option value="">선택 안 함</option>{['1학년','2학년','3학년','4학년'].map(g=><option key={g} value={g}>{g}</option>)}</select>:<input value={form[key]} onChange={event=>setForm({...form,[key]:event.target.value})} placeholder={key==='phone'?'010-0000-0000':''}/>}
    </label>)}
    {message&&<p className="auth-error" role="status">{message}</p>}
    <button className="primary-btn wide-btn" disabled={busy||!requiredReady} onClick={submit}>{busy?'명단 확인 중...':'명단 확인하고 시작하기'}</button>

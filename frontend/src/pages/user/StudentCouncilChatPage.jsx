@@ -66,8 +66,11 @@ export default function StudentCouncilChatPage(){
       onError:e=>{if(alive){setConnected(false);setSending(false);setError(e.message)}},
     })
     socketRef.current=socket
+    // 실시간 연결이 끊긴 사이에 온 학생회 답변도 놓치지 않도록 3초마다 서버 기록으로 맞춘다.
+    const poll=setInterval(()=>{chatApi.one(conversationId).then(c=>{if(alive)setServerConversation(mapServerConversation(c))}).catch(()=>{})},3000)
     return()=>{
       alive=false
+      clearInterval(poll)
       if(sendTimeoutRef.current)clearTimeout(sendTimeoutRef.current)
       socket.close()
     }

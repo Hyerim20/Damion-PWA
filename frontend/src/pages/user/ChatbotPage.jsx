@@ -24,12 +24,17 @@ export default function ChatbotPage(){
 
   useEffect(()=>{const body=bodyRef.current;if(body)body.scrollTo({top:body.scrollHeight,behavior:'smooth'})},[messageCount])
 
+  const [sending,setSending]=useState(false)
+  const sendingRef=useRef(false)
   const send=text=>{
     const question=(text??input).trim()
-    if(!question||!conversation)return
-    sendBotMessage(conversation.id,question)
+    if(!question||!conversation||sendingRef.current)return
+    sendingRef.current=true;setSending(true)
     setInput('')
+    Promise.resolve().then(()=>sendBotMessage(conversation.id,question)).catch(error=>alert(error.message)).finally(()=>{sendingRef.current=false;setSending(false)})
   }
+  // 한글 조합 중 Enter는 글자 확정용이다. 이때 전송하면 '환불' 다음에 '불'이 한 번 더 전송된다.
+  const blockComposingEnter=event=>{if(event.key==='Enter'&&(event.nativeEvent.isComposing||event.keyCode===229))event.preventDefault()}
   const chooseTopic=topic=>{setSelectedTopic(topic.id);send(topic.prompt)}
   const connect=async()=>{
     if(!session.loggedIn){navigate('/login');return}
@@ -71,8 +76,8 @@ export default function ChatbotPage(){
         <div className="chat-suggestions">{questions.map(question=><button type="button" key={question} onClick={()=>send(question)}>{question}</button>)}</div>
       </div>
       <form className="chat-input" onSubmit={event=>{event.preventDefault();send()}}>
-        <input aria-label="챗봇 질문" value={input} onChange={event=>setInput(event.target.value)} placeholder="예: MT 결제 완료됐는지 알려줘"/>
-        <button type="submit" aria-label="질문 보내기" disabled={!input.trim()}><Send size={18}/></button>
+        <input aria-label="챗봇 질문" value={input} onChange={event=>setInput(event.target.value)} onKeyDown={blockComposingEnter} placeholder="예: MT 결제 완료됐는지 알려줘"/>
+        <button type="submit" aria-label="질문 보내기" disabled={!input.trim()||sending}><Send size={18}/></button>
       </form>
       <p className="chat-disclaimer">답변은 다모임에 등록된 일정과 내 이용 상태를 기준으로 제공됩니다.</p>
     </div>

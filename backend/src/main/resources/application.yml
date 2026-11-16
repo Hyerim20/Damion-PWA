@@ -74,6 +74,9 @@ damoim:
     # SMTP API 연결 전 단계: 인증번호를 백엔드 콘솔과 devCode 응답으로 확인합니다.
     dev-mode: ${EMAIL_DEV_MODE:true}
     from: ${MAIL_FROM:no-reply@example.invalid}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
 
 logging:
   level:
