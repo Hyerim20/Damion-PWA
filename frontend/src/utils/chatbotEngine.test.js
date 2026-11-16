@@ -29,6 +29,12 @@ test('lists open surveys for natural-language questions',()=>{
   assert.match(answer.text,/과잠 디자인 투표/)
 })
 
+test('a where-question without an event is not treated as a schedule question',()=>{
+  const answer=answerChatbot('학생회실 어디야?',{events:[event]})
+  assert.notEqual(answer.topic,'schedule')
+  assert.equal(answer.resolved,false)
+})
+
 test('returns an escalation offer when the intent is unknown',()=>{
   const answer=answerChatbot('분실물 보관소에 파란 우산 있어?')
   assert.equal(answer.resolved,false)

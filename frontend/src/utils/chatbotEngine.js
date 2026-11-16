@@ -79,7 +79,8 @@ export function answerChatbot(question,context={}){
   const refundIntent=hasAny(current,['환불','취소','돌려받','환급'])
   const waitingIntent=hasAny(current,['대기','순번','자리 나','승급'])
   const applicationIntent=hasAny(current,['신청','접수','참가','지원'])
-  const scheduleIntent=hasAny(current,['언제','일정','날짜','시간','장소','어디','캘린더','마감'])
+  // '어디', '언제' 같은 말은 행사 이름이 있을 때만 일정 질문이다. 없으면 '학생회실 어디야?'도 일정 목록으로 답하게 된다.
+  const scheduleIntent=hasAny(current,['일정','날짜','캘린더','마감','다가오는'])||(Boolean(event)&&hasAny(current,['언제','시간','장소','어디']))
 
   if(paymentIntent){
     if(application){
