@@ -1,1 +1,17 @@
-.user-page-shell{min-height:100vh;background:#f4f7fb}.user-page-shell__main{padding-top:28px;padding-bottom:100px}.user-page-shell--compact .user-page-shell__main{max-width:1040px}@media(max-width:720px){.user-page-shell__main{padding-top:16px;padding-bottom:92px}}
+.user-page-shell {
+  min-height: 100vh;
+  background: #f4f7fb;
+}
+.user-page-shell__main {
+  padding-top: 28px;
+  padding-bottom: 100px;
+}
+.user-page-shell--compact .user-page-shell__main {
+  max-width: 1040px;
+}
+@media (max-width: 720px) {
+  .user-page-shell__main {
+    padding-top: 16px;
+    padding-bottom: 92px;
+  }
+}

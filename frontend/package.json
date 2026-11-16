@@ -8,17 +8,21 @@
     "build": "vite build",
     "preview": "vite preview",
     "audit": "npm audit",
-    "test": "node --test"
+    "test": "node --test",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src"
   },
   "dependencies": {
+    "@stomp/stompjs": "^7.1.1",
     "@vitejs/plugin-react": "latest",
     "lucide-react": "latest",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.3",
     "vite": "latest",
-    "vite-plugin-pwa": "latest",
-    "@stomp/stompjs": "^7.1.1"
+    "vite-plugin-pwa": "latest"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
 }

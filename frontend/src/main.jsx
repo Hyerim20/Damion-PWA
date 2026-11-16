@@ -13,7 +13,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <App />
       </AppStateProvider>
     </BrowserRouter>
-  </React.StrictMode>
+  </React.StrictMode>,
 )
 
 // Refresh already-controlled pages when a newly deployed PWA worker takes over.
