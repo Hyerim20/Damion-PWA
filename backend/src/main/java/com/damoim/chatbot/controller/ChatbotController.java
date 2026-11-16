@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.*;
 public class ChatbotController {
     private final ChatbotService service;
 
-    public ChatbotController(ChatbotService service) { this.service = service; }
+    public ChatbotController(ChatbotService service) {
+        this.service = service;
+    }
 
     @PostMapping("/messages")
     public ApiResponse<ChatbotResponse> answer(@Valid @RequestBody ChatbotRequest request) {

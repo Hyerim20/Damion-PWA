@@ -11,14 +11,24 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/spending")
 public class AdminSpendingController {
     private final SpendingCommandService service;
-    public AdminSpendingController(SpendingCommandService service){this.service=service;}
+
+    public AdminSpendingController(SpendingCommandService service) {
+        this.service = service;
+    }
 
     @PostMapping
-    public ApiResponse<SpendingItemResponse> create(@Valid @RequestBody SpendingUpsertRequest r){return ApiResponse.ok(SpendingItemResponse.from(service.create(r)));}
+    public ApiResponse<SpendingItemResponse> create(@Valid @RequestBody SpendingUpsertRequest r) {
+        return ApiResponse.ok(SpendingItemResponse.from(service.create(r)));
+    }
 
     @PutMapping("/{id}")
-    public ApiResponse<SpendingItemResponse> update(@PathVariable Long id,@Valid @RequestBody SpendingUpsertRequest r){return ApiResponse.ok(SpendingItemResponse.from(service.update(id,r)));}
+    public ApiResponse<SpendingItemResponse> update(@PathVariable Long id, @Valid @RequestBody SpendingUpsertRequest r) {
+        return ApiResponse.ok(SpendingItemResponse.from(service.update(id, r)));
+    }
 
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable Long id){service.delete(id);return ApiResponse.ok(null);}
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        service.delete(id);
+        return ApiResponse.ok(null);
+    }
 }

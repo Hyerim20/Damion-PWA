@@ -32,7 +32,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ApiResponse<Void> handleValidation(MethodArgumentNotValidException e) {
         String message = e.getBindingResult().getFieldErrors().stream()
-            .findFirst().map(x -> x.getField() + " 값이 올바르지 않습니다.").orElse("입력값을 확인해 주세요.");
+                .findFirst().map(x -> x.getField() + " 값이 올바르지 않습니다.").orElse("입력값을 확인해 주세요.");
         return new ApiResponse<>(false, null, message);
     }
 }

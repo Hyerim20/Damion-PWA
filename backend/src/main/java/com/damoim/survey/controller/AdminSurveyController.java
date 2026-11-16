@@ -11,8 +11,24 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/surveys")
 public class AdminSurveyController {
     private final SurveyCommandService service;
-    public AdminSurveyController(SurveyCommandService service) { this.service = service; }
-    @PostMapping public ApiResponse<SurveyResponse> create(@Valid @RequestBody SurveyUpsertRequest r) { return ApiResponse.ok(SurveyResponse.from(service.create(r))); }
-    @PutMapping("/{id}") public ApiResponse<SurveyResponse> update(@PathVariable Long id, @Valid @RequestBody SurveyUpsertRequest r) { return ApiResponse.ok(SurveyResponse.from(service.update(id, r))); }
-    @DeleteMapping("/{id}") public ApiResponse<Void> delete(@PathVariable Long id) { service.delete(id); return ApiResponse.ok(null); }
+
+    public AdminSurveyController(SurveyCommandService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    public ApiResponse<SurveyResponse> create(@Valid @RequestBody SurveyUpsertRequest r) {
+        return ApiResponse.ok(SurveyResponse.from(service.create(r)));
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<SurveyResponse> update(@PathVariable Long id, @Valid @RequestBody SurveyUpsertRequest r) {
+        return ApiResponse.ok(SurveyResponse.from(service.update(id, r)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        service.delete(id);
+        return ApiResponse.ok(null);
+    }
 }

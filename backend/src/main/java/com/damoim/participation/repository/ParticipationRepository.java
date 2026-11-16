@@ -17,17 +17,27 @@ import java.util.Optional;
 
 public interface ParticipationRepository extends JpaRepository<Participation, Long> {
     Optional<Participation> findByUserIdAndEventId(Long userId, Long eventId);
+
     List<Participation> findByUserIdOrderByAppliedAtDesc(Long userId);
+
     long countByEventIdAndStatusIn(Long eventId, Collection<ParticipationStatus> statuses);
+
     long countByEventId(Long eventId);
+
     long countByStatusIn(Collection<ParticipationStatus> statuses);
+
     long countByAppliedAtAfterAndStatusIn(LocalDateTime after, Collection<ParticipationStatus> statuses);
+
     long countByEventIdAndStatus(Long eventId, ParticipationStatus status);
+
     List<Participation> findByEventIdAndStatusOrderByAppliedAtAsc(Long eventId, ParticipationStatus status);
+
     @EntityGraph(attributePaths = {"event", "user"})
     List<Participation> findByEventIdAndStatusIn(Long eventId, Collection<ParticipationStatus> statuses);
+
     @EntityGraph(attributePaths = {"event", "user"})
     List<Participation> findTop100ByStatusAndPaymentDeadlineBetweenOrderByPaymentDeadlineAsc(ParticipationStatus status, LocalDateTime from, LocalDateTime to);
+
     @EntityGraph(attributePaths = {"event", "user"})
     List<Participation> findTop20ByStatusAndPaymentDeadlineBeforeOrderByPaymentDeadlineAsc(ParticipationStatus status, LocalDateTime deadline);
 

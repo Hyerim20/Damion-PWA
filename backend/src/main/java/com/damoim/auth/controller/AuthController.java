@@ -30,14 +30,23 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ApiResponse<AuthResponse> signup(@Valid @RequestBody SignupRequest request) { return ApiResponse.ok(authService.signup(request)); }
+    public ApiResponse<AuthResponse> signup(@Valid @RequestBody SignupRequest request) {
+        return ApiResponse.ok(authService.signup(request));
+    }
 
     @PostMapping("/login")
-    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) { return ApiResponse.ok(authService.login(request)); }
+    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        return ApiResponse.ok(authService.login(request));
+    }
 
     @PostMapping("/reissue")
-    public ApiResponse<AuthResponse> reissue(@Valid @RequestBody ReissueRequest request) { return ApiResponse.ok(authService.reissue(request)); }
+    public ApiResponse<AuthResponse> reissue(@Valid @RequestBody ReissueRequest request) {
+        return ApiResponse.ok(authService.reissue(request));
+    }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(@Valid @RequestBody LogoutRequest request) { authService.logout(request); return ApiResponse.ok(null); }
+    public ApiResponse<Void> logout(@Valid @RequestBody LogoutRequest request) {
+        authService.logout(request);
+        return ApiResponse.ok(null);
+    }
 }

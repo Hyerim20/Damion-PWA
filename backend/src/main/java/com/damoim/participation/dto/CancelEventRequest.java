@@ -1,3 +1,4 @@
 package com.damoim.participation.dto;
 
-public record CancelEventRequest(Integer refundAmount) {}
+public record CancelEventRequest(Integer refundAmount) {
+}

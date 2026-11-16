@@ -54,23 +54,23 @@ public class DemoDataInitializer {
             LocalDateTime now = LocalDateTime.now();
             if (eventRepository.count() == 0) {
                 eventRepository.save(new Event("MT", "친목도 다지고 잊지 못할 추억을 만들어요.", "가평 자연휴양림",
-                    now.plusDays(15), now.plusDays(16), now.minusDays(1), now.plusDays(7),
-                    30000, 50000, 120, false, EventStatus.OPEN, "참여자 모집", "/assets/home/event-mt.webp"));
+                        now.plusDays(15), now.plusDays(16), now.minusDays(1), now.plusDays(7),
+                        30000, 50000, 120, false, EventStatus.OPEN, "참여자 모집", "/assets/home/event-mt.webp"));
                 eventRepository.save(new Event("개강파티", "새 학기의 시작을 함께 즐기는 개강파티", "교내 체육관",
-                    now.plusDays(20), now.plusDays(20).plusHours(4), now.minusDays(2), now.plusDays(12),
-                    0, 0, 200, false, EventStatus.OPEN, "행사 참여 가능", "/assets/home/event-party.webp"));
+                        now.plusDays(20), now.plusDays(20).plusHours(4), now.minusDays(2), now.plusDays(12),
+                        0, 0, 200, false, EventStatus.OPEN, "행사 참여 가능", "/assets/home/event-party.webp"));
                 eventRepository.save(new Event("간식행사", "학생회관 1층 로비에서 간식을 받아가세요.", "학생회관 1층",
-                    now.plusDays(5), now.plusDays(5).plusHours(2), now.minusDays(2), now.plusDays(4),
-                    0, 0, 80, false, EventStatus.OPEN, "선착순 참여", "/assets/home/event-snack.webp"));
+                        now.plusDays(5), now.plusDays(5).plusHours(2), now.minusDays(2), now.plusDays(4),
+                        0, 0, 80, false, EventStatus.OPEN, "선착순 참여", "/assets/home/event-snack.webp"));
                 eventRepository.save(new Event("학생회비 납부", "학생회비 납부자 인증 및 상태 확인", "온라인",
-                    now, now.plusMonths(4), now.minusMonths(1), now.plusMonths(4),
-                    0, 0, null, false, EventStatus.ALWAYS, "상시 진행", "/assets/home/event-fee.webp"));
+                        now, now.plusMonths(4), now.minusMonths(1), now.plusMonths(4),
+                        0, 0, null, false, EventStatus.ALWAYS, "상시 진행", "/assets/home/event-fee.webp"));
             }
 
             if (!eventRepository.existsByTitle("과잠 공동구매")) {
                 eventRepository.save(new Event("과잠 공동구매", "2026학년도 학과 과잠 공동구매", "온라인 신청",
-                    now.plusDays(28), now.plusDays(45), now.plusDays(2), now.plusDays(22),
-                    68000, 68000, null, false, EventStatus.OPEN, "공동구매", "/assets/home/survey-jacket.png"));
+                        now.plusDays(28), now.plusDays(45), now.plusDays(2), now.plusDays(22),
+                        68000, 68000, null, false, EventStatus.OPEN, "공동구매", "/assets/home/survey-jacket.png"));
             }
 
             if (noticeRepository.count() == 0) {
@@ -90,9 +90,12 @@ public class DemoDataInitializer {
             surveyRepository.findAll().forEach(survey -> {
                 if (survey.getQuestionsJson() == null || survey.getQuestionsJson().isBlank() || "[]".equals(survey.getQuestionsJson().trim())) {
                     String questions = switch (survey.getTitle()) {
-                        case "MT 위치 투표" -> "[{\"id\":1,\"type\":\"single\",\"title\":\"희망하는 MT 장소는?\",\"options\":[\"가평\",\"춘천\",\"양평\",\"대성리\"]}]";
-                        case "과잠 디자인 투표" -> "[{\"id\":1,\"type\":\"single\",\"title\":\"선호하는 과잠 디자인은?\",\"options\":[\"A안\",\"B안\",\"C안\"]}]";
-                        case "개강파티 수요조사" -> "[{\"id\":1,\"type\":\"single\",\"title\":\"개강파티에서 가장 기대되는 프로그램은?\",\"options\":[\"공연\",\"게임\",\"먹거리\",\"포토존\"]}]";
+                        case "MT 위치 투표" ->
+                                "[{\"id\":1,\"type\":\"single\",\"title\":\"희망하는 MT 장소는?\",\"options\":[\"가평\",\"춘천\",\"양평\",\"대성리\"]}]";
+                        case "과잠 디자인 투표" ->
+                                "[{\"id\":1,\"type\":\"single\",\"title\":\"선호하는 과잠 디자인은?\",\"options\":[\"A안\",\"B안\",\"C안\"]}]";
+                        case "개강파티 수요조사" ->
+                                "[{\"id\":1,\"type\":\"single\",\"title\":\"개강파티에서 가장 기대되는 프로그램은?\",\"options\":[\"공연\",\"게임\",\"먹거리\",\"포토존\"]}]";
                         default -> null;
                     };
                     if (questions != null) {
@@ -120,59 +123,63 @@ public class DemoDataInitializer {
 
             // The public database has no demo users. An administrator is created only when an explicit password is supplied.
             if (bootstrapAdminEmail != null && !bootstrapAdminEmail.isBlank()
-                && bootstrapAdminPassword != null && !bootstrapAdminPassword.isBlank()) {
+                    && bootstrapAdminPassword != null && !bootstrapAdminPassword.isBlank()) {
                 String normalizedEmail = bootstrapAdminEmail.trim().toLowerCase();
                 userRepository.findByEmail(normalizedEmail)
+                        .map(existing -> {
+                            existing.resetDevelopmentLogin(passwordEncoder.encode(bootstrapAdminPassword), UserRole.ADMIN);
+                            return userRepository.save(existing);
+                        })
+                        .orElseGet(() -> userRepository.save(new User(
+                                normalizedEmail, passwordEncoder.encode(bootstrapAdminPassword), "관리자", "ADMIN-PUBLIC",
+                                "010-0000-0000", "학생회", "관리자", UserRole.ADMIN, true, true
+                        )));
+            }
+
+            if (!demoAccounts) return;
+            User student = userRepository.findByEmail("damoim@seoultech.ac.kr")
                     .map(existing -> {
-                        existing.resetDevelopmentLogin(passwordEncoder.encode(bootstrapAdminPassword), UserRole.ADMIN);
+                        existing.resetDevelopmentLogin(passwordEncoder.encode("damoim1234"), UserRole.STUDENT);
                         return userRepository.save(existing);
                     })
-                    .orElseGet(() -> userRepository.save(new User(
-                        normalizedEmail, passwordEncoder.encode(bootstrapAdminPassword), "관리자", "ADMIN-PUBLIC",
-                        "010-0000-0000", "학생회", "관리자", UserRole.ADMIN, true, true
-                    )));
-            }
-
-            if(!demoAccounts)return;
-            User student=userRepository.findByEmail("damoim@seoultech.ac.kr")
-                .map(existing -> {
-                    existing.resetDevelopmentLogin(passwordEncoder.encode("damoim1234"), UserRole.STUDENT);
-                    return userRepository.save(existing);
-                })
-                .orElseGet(()->userRepository.save(
-                    new User("damoim@seoultech.ac.kr",passwordEncoder.encode("damoim1234"),"김다모","23123456","010-1234-5678","컴퓨터공학과","3학년",UserRole.STUDENT,true,true)
-                ));
+                    .orElseGet(() -> userRepository.save(
+                            new User("damoim@seoultech.ac.kr", passwordEncoder.encode("damoim1234"), "김다모", "23123456", "010-1234-5678", "컴퓨터공학과", "3학년", UserRole.STUDENT, true, true)
+                    ));
             userRepository.findByEmail("admin@seoultech.ac.kr")
-                .map(existing -> {
-                    existing.resetDevelopmentLogin(passwordEncoder.encode("admin1234"), UserRole.ADMIN);
-                    return userRepository.save(existing);
-                })
-                .orElseGet(()->userRepository.save(
-                    new User("admin@seoultech.ac.kr",passwordEncoder.encode("admin1234"),"관리자","ADMIN-001","010-0000-0000","학생회","관리자",UserRole.ADMIN,true,true)
-                ));
+                    .map(existing -> {
+                        existing.resetDevelopmentLogin(passwordEncoder.encode("admin1234"), UserRole.ADMIN);
+                        return userRepository.save(existing);
+                    })
+                    .orElseGet(() -> userRepository.save(
+                            new User("admin@seoultech.ac.kr", passwordEncoder.encode("admin1234"), "관리자", "ADMIN-001", "010-0000-0000", "학생회", "관리자", UserRole.ADMIN, true, true)
+                    ));
 
             if (feePayerRepository.count() == 0) {
-                feePayerRepository.save(new FeePayer("23123456","김다모","010-1234-5678",true,true));
-                feePayerRepository.save(new FeePayer("22123451","이서울","010-2345-6789",true,true));
-                feePayerRepository.save(new FeePayer("24123452","박화랑","010-3456-7890",false,true));
-                feePayerRepository.save(new FeePayer("23123453","최테크","010-4567-8901",false,false));
+                feePayerRepository.save(new FeePayer("23123456", "김다모", "010-1234-5678", true, true));
+                feePayerRepository.save(new FeePayer("22123451", "이서울", "010-2345-6789", true, true));
+                feePayerRepository.save(new FeePayer("24123452", "박화랑", "010-3456-7890", false, true));
+                feePayerRepository.save(new FeePayer("23123453", "최테크", "010-4567-8901", false, false));
             }
 
-            var mt=eventRepository.findAll().stream().filter(e->e.getTitle().equals("MT")).findFirst().orElse(null);
-            var party=eventRepository.findAll().stream().filter(e->e.getTitle().equals("개강파티")).findFirst().orElse(null);
-            var jacket=eventRepository.findAll().stream().filter(e->e.getTitle().equals("과잠 공동구매")).findFirst().orElse(null);
+            var mt = eventRepository.findAll().stream().filter(e -> e.getTitle().equals("MT")).findFirst().orElse(null);
+            var party = eventRepository.findAll().stream().filter(e -> e.getTitle().equals("개강파티")).findFirst().orElse(null);
+            var jacket = eventRepository.findAll().stream().filter(e -> e.getTitle().equals("과잠 공동구매")).findFirst().orElse(null);
             if (participationRepository.findByUserIdOrderByAppliedAtDesc(student.getId()).isEmpty()) {
-                if(mt!=null) participationRepository.save(new Participation(student,mt,ParticipationStatus.PAID,30000));
-                if(party!=null) participationRepository.save(new Participation(student,party,ParticipationStatus.APPLIED,0));
+                if (mt != null)
+                    participationRepository.save(new Participation(student, mt, ParticipationStatus.PAID, 30000));
+                if (party != null)
+                    participationRepository.save(new Participation(student, party, ParticipationStatus.APPLIED, 0));
             }
             if (favoriteRepository.findByUserIdOrderByCreatedAtDesc(student.getId()).isEmpty()) {
-                if(mt!=null) favoriteRepository.save(new Favorite(student,mt));
-                if(jacket!=null) favoriteRepository.save(new Favorite(student,jacket));
+                if (mt != null) favoriteRepository.save(new Favorite(student, mt));
+                if (jacket != null) favoriteRepository.save(new Favorite(student, jacket));
             }
             if (notificationRepository.findByUserIdOrderByCreatedAtDesc(student.getId()).isEmpty()) {
-                if(party!=null) notificationRepository.save(new Notification(student,"개강파티 신청 마감 임박","신청 마감까지 얼마 남지 않았습니다.",NotificationType.EVENT,"/events/"+party.getId()));
-                if(mt!=null) notificationRepository.save(new Notification(student,"MT 장소 투표 결과 발표","가평이 최종 장소로 선정되었습니다.",NotificationType.SURVEY,"/surveys/2"));
-                notificationRepository.save(new Notification(student,"학생회비 납부 인증 완료","납부자 인증이 완료되었습니다.",NotificationType.PAYMENT,"/mypage"));
+                if (party != null)
+                    notificationRepository.save(new Notification(student, "개강파티 신청 마감 임박", "신청 마감까지 얼마 남지 않았습니다.", NotificationType.EVENT, "/events/" + party.getId()));
+                if (mt != null)
+                    notificationRepository.save(new Notification(student, "MT 장소 투표 결과 발표", "가평이 최종 장소로 선정되었습니다.", NotificationType.SURVEY, "/surveys/2"));
+                notificationRepository.save(new Notification(student, "학생회비 납부 인증 완료", "납부자 인증이 완료되었습니다.", NotificationType.PAYMENT, "/mypage"));
             }
         };
     }

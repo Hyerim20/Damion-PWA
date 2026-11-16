@@ -38,26 +38,26 @@ public class FeePayerService {
         this.eventPublisher = eventPublisher;
     }
 
-    public List<AdminMemberResponse> findRegisteredMembers(){
+    public List<AdminMemberResponse> findRegisteredMembers() {
         return userRepository.findByRole(UserRole.STUDENT).stream()
-            .filter(this::isRegisteredMember)
-            .sorted((a,b)->b.getCreatedAt().compareTo(a.getCreatedAt()))
-            .map(AdminMemberResponse::from)
-            .toList();
+                .filter(this::isRegisteredMember)
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .map(AdminMemberResponse::from)
+                .toList();
     }
 
     @Transactional
     public AdminMemberResponse updateMemberStatus(Long id, boolean paid, boolean verified) {
-        var user=userRepository.findById(id).filter(u->u.getRole()==UserRole.STUDENT)
-            .orElseThrow(() -> new IllegalArgumentException("가입 회원을 찾을 수 없습니다."));
+        var user = userRepository.findById(id).filter(u -> u.getRole() == UserRole.STUDENT)
+                .orElseThrow(() -> new IllegalArgumentException("가입 회원을 찾을 수 없습니다."));
         user.updateFeeStatus(paid);
         user.updateIdentityVerified(verified);
         notificationService.create(
-            user,
-            "회비/인증 상태가 변경되었습니다.",
-            "현재 상태: " + (paid ? "납부자" : "미납부자") + " · " + (verified ? "인증완료" : "미인증"),
-            NotificationType.FEE,
-            "/mypage"
+                user,
+                "회비/인증 상태가 변경되었습니다.",
+                "현재 상태: " + (paid ? "납부자" : "미납부자") + " · " + (verified ? "인증완료" : "미인증"),
+                NotificationType.FEE,
+                "/mypage"
         );
         publish(id);
         return AdminMemberResponse.from(userRepository.save(user));
@@ -66,7 +66,7 @@ public class FeePayerService {
     @Transactional
     public FeeUploadResult mergeCsv(MultipartFile file) {
         int paid = 0, unpaid = 0, error = 0, matched = 0;
-        Map<String,FeePayer> rows = new LinkedHashMap<>();
+        Map<String, FeePayer> rows = new LinkedHashMap<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String headerLine = reader.readLine();
             if (headerLine == null) throw new IllegalArgumentException("빈 CSV 파일입니다.");
@@ -75,51 +75,59 @@ public class FeePayerService {
             int nameIdx = find(header, "이름", "name");
             int phoneIdx = find(header, "전화번호", "phone");
             int paidIdx = find(header, "납부", "paid", "payment");
-            if (studentIdx < 0 || nameIdx < 0 || phoneIdx < 0 || paidIdx < 0) throw new IllegalArgumentException("필수 컬럼: 학번, 이름, 전화번호, 납부");
+            if (studentIdx < 0 || nameIdx < 0 || phoneIdx < 0 || paidIdx < 0)
+                throw new IllegalArgumentException("필수 컬럼: 학번, 이름, 전화번호, 납부");
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.isBlank()) continue;
                 try {
                     String[] c = line.split(",", -1);
-                    String studentId=c[studentIdx].trim(), name=c[nameIdx].trim(), phone=c[phoneIdx].trim();
-                    String paidValue=c[paidIdx].trim();
-                    if(!paidValue.equalsIgnoreCase("y") && !paidValue.equalsIgnoreCase("n")) throw new IllegalArgumentException("납부 컬럼은 y/n 이어야 합니다.");
+                    String studentId = c[studentIdx].trim(), name = c[nameIdx].trim(), phone = c[phoneIdx].trim();
+                    String paidValue = c[paidIdx].trim();
+                    if (!paidValue.equalsIgnoreCase("y") && !paidValue.equalsIgnoreCase("n"))
+                        throw new IllegalArgumentException("납부 컬럼은 y/n 이어야 합니다.");
                     boolean isPaid = paidValue.equalsIgnoreCase("y");
-                    if(studentId.isBlank()||name.isBlank()||phone.isBlank())throw new IllegalArgumentException("필수 값이 비어 있습니다.");
-                    rows.put(studentId,new FeePayer(studentId, name, phone, isPaid, true));
-                } catch (Exception ex) { error++; }
+                    if (studentId.isBlank() || name.isBlank() || phone.isBlank())
+                        throw new IllegalArgumentException("필수 값이 비어 있습니다.");
+                    rows.put(studentId, new FeePayer(studentId, name, phone, isPaid, true));
+                } catch (Exception ex) {
+                    error++;
+                }
             }
         } catch (Exception e) {
             if (e instanceof IllegalArgumentException iae) throw iae;
             throw new IllegalArgumentException("CSV를 읽을 수 없습니다.", e);
         }
 
-        paid=(int)rows.values().stream().filter(FeePayer::isPaid).count();
-        unpaid=rows.size()-paid;
+        paid = (int) rows.values().stream().filter(FeePayer::isPaid).count();
+        unpaid = rows.size() - paid;
 
         for (FeePayer imported : rows.values()) {
-            FeePayer row=repository.findFirstByStudentId(imported.getStudentId())
-                .map(existing->{existing.updateFromCsv(imported.getName(),imported.getPhone(),imported.isPaid());return existing;})
-                .orElse(imported);
+            FeePayer row = repository.findFirstByStudentId(imported.getStudentId())
+                    .map(existing -> {
+                        existing.updateFromCsv(imported.getName(), imported.getPhone(), imported.isPaid());
+                        return existing;
+                    })
+                    .orElse(imported);
             repository.save(row);
-            var user=userRepository.findByStudentId(row.getStudentId()).filter(u -> sameIdentity(u.getName(), u.getPhone(), row));
-            if(user.isPresent()) {
+            var user = userRepository.findByStudentId(row.getStudentId()).filter(u -> sameIdentity(u.getName(), u.getPhone(), row));
+            if (user.isPresent()) {
                 user.get().updateFeeStatus(row.isPaid());
                 // Email sign-ups are already verified. This also completes the one-time
                 // identity check for a matching Kakao sign-up.
                 user.get().updateIdentityVerified(true);
                 matched++;
                 notificationService.create(
-                    user.get(),
-                    "학생회비 명단이 갱신되었습니다.",
-                    "현재 상태: " + (row.isPaid() ? "납부자" : "미납부자") + " · 인증완료",
-                    NotificationType.FEE,
-                    "/mypage"
+                        user.get(),
+                        "학생회비 명단이 갱신되었습니다.",
+                        "현재 상태: " + (row.isPaid() ? "납부자" : "미납부자") + " · 인증완료",
+                        NotificationType.FEE,
+                        "/mypage"
                 );
             }
         }
         publish(null);
-        return new FeeUploadResult(rows.size(), paid, unpaid, matched, rows.size()-matched, error);
+        return new FeeUploadResult(rows.size(), paid, unpaid, matched, rows.size() - matched, error);
     }
 
     private void publish(Long id) {
@@ -128,22 +136,24 @@ public class FeePayerService {
     }
 
     private int find(String[] header, String... candidates) {
-        for (int i=0;i<header.length;i++) {
+        for (int i = 0; i < header.length; i++) {
             String h = header[i].trim().replace(" ", "");
-            for (String c: candidates) if (h.equalsIgnoreCase(c)) return i;
+            for (String c : candidates) if (h.equalsIgnoreCase(c)) return i;
         }
         return -1;
     }
 
     private boolean sameIdentity(String name, String phone, FeePayer row) {
         return row.getName().trim().equals(name == null ? "" : name.trim())
-            && digits(row.getPhone()).equals(digits(phone));
+                && digits(row.getPhone()).equals(digits(phone));
     }
 
     private boolean isRegisteredMember(com.damoim.user.entity.User user) {
-        String email=user.getEmail()==null?"":user.getEmail().toLowerCase();
-        return user.getSocialType()!=SocialType.NONE||email.endsWith("@seoultech.ac.kr");
+        String email = user.getEmail() == null ? "" : user.getEmail().toLowerCase();
+        return user.getSocialType() != SocialType.NONE || email.endsWith("@seoultech.ac.kr");
     }
 
-    private String digits(String value) { return value == null ? "" : value.replaceAll("[^0-9]", ""); }
+    private String digits(String value) {
+        return value == null ? "" : value.replaceAll("[^0-9]", "");
+    }
 }

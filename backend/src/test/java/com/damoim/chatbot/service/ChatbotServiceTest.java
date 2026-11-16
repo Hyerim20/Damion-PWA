@@ -3,8 +3,10 @@ package com.damoim.chatbot.service;
 import com.damoim.event.entity.Event;
 import com.damoim.event.repository.EventRepository;
 import org.junit.jupiter.api.Test;
+
 import java.time.LocalDateTime;
 import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -44,14 +46,20 @@ class ChatbotServiceTest {
     @Test
     void monthSummarySeparatesEventsOpeningClosingAndOngoing() {
         Event mt = mock(Event.class), capstone = mock(Event.class), fee = mock(Event.class);
-        when(mt.getTitle()).thenReturn("MT"); when(mt.getStatus()).thenReturn(com.damoim.event.entity.EventStatus.OPEN);
-        when(mt.getStartAt()).thenReturn(LocalDateTime.of(2026, 9, 29, 23, 54)); when(mt.getEndAt()).thenReturn(LocalDateTime.of(2026, 9, 30, 23, 54));
+        when(mt.getTitle()).thenReturn("MT");
+        when(mt.getStatus()).thenReturn(com.damoim.event.entity.EventStatus.OPEN);
+        when(mt.getStartAt()).thenReturn(LocalDateTime.of(2026, 9, 29, 23, 54));
+        when(mt.getEndAt()).thenReturn(LocalDateTime.of(2026, 9, 30, 23, 54));
         when(mt.getApplyEndAt()).thenReturn(LocalDateTime.of(2026, 11, 20, 23, 54));
-        when(capstone.getTitle()).thenReturn("캡스톤디자인 발표"); when(capstone.getStatus()).thenReturn(com.damoim.event.entity.EventStatus.CLOSED);
-        when(capstone.getStartAt()).thenReturn(LocalDateTime.of(2026, 11, 19, 11, 54)); when(capstone.getEndAt()).thenReturn(LocalDateTime.of(2026, 12, 23, 11, 54));
+        when(capstone.getTitle()).thenReturn("캡스톤디자인 발표");
+        when(capstone.getStatus()).thenReturn(com.damoim.event.entity.EventStatus.CLOSED);
+        when(capstone.getStartAt()).thenReturn(LocalDateTime.of(2026, 11, 19, 11, 54));
+        when(capstone.getEndAt()).thenReturn(LocalDateTime.of(2026, 12, 23, 11, 54));
         when(capstone.getApplyEndAt()).thenReturn(LocalDateTime.of(2026, 10, 31, 0, 0));
-        when(fee.getTitle()).thenReturn("학생회비 납부"); when(fee.getStatus()).thenReturn(com.damoim.event.entity.EventStatus.ALWAYS);
-        when(fee.getStartAt()).thenReturn(LocalDateTime.of(2026, 9, 14, 0, 0)); when(fee.getEndAt()).thenReturn(LocalDateTime.of(2027, 1, 14, 0, 0));
+        when(fee.getTitle()).thenReturn("학생회비 납부");
+        when(fee.getStatus()).thenReturn(com.damoim.event.entity.EventStatus.ALWAYS);
+        when(fee.getStartAt()).thenReturn(LocalDateTime.of(2026, 9, 14, 0, 0));
+        when(fee.getEndAt()).thenReturn(LocalDateTime.of(2027, 1, 14, 0, 0));
         when(fee.getApplyEndAt()).thenReturn(LocalDateTime.of(2027, 1, 14, 0, 0));
         String months = ChatbotService.months(List.of(mt, capstone, fee), java.time.YearMonth.of(2026, 11));
         assertTrue(months.contains("2026년 11월: 열리는 행사 캡스톤디자인 발표 / 신청 마감 MT / 계속 진행 중 학생회비 납부"), months);

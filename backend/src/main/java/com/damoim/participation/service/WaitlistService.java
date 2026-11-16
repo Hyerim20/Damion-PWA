@@ -48,17 +48,17 @@ public class WaitlistService {
     @Transactional
     public Optional<Participation> promoteNext(Event event) {
         Optional<Participation> next = participations.findFirstByEventIdAndStatusOrderByAppliedAtAsc(
-            event.getId(), ParticipationStatus.WAITING);
+                event.getId(), ParticipationStatus.WAITING);
         next.ifPresent(participation -> {
             LocalDateTime now = LocalDateTime.now();
             participation.promote(now);
             boolean paymentRequired = participation.getStatus() == ParticipationStatus.PAYMENT_REQUIRED;
             notifications.create(participation.getUser(), event.getTitle() + " 대기 순번 승급",
-                paymentRequired
-                    ? "자리가 배정되었습니다. 10분 안에 결제를 완료해 주세요."
-                    : "취소 자리가 발생해 신청이 자동으로 확정되었습니다.",
-                NotificationType.EVENT,
-                paymentRequired ? "/payments/" + event.getId() : "/mypage/applications");
+                    paymentRequired
+                            ? "자리가 배정되었습니다. 10분 안에 결제를 완료해 주세요."
+                            : "취소 자리가 발생해 신청이 자동으로 확정되었습니다.",
+                    NotificationType.EVENT,
+                    paymentRequired ? "/payments/" + event.getId() : "/mypage/applications");
             publish(event.getId(), paymentRequired ? "PAYMENT_REQUIRED" : "PROMOTED");
         });
         return next;
@@ -68,7 +68,7 @@ public class WaitlistService {
     public void expirePaymentOffers() {
         LocalDateTime now = LocalDateTime.now();
         for (Participation candidate : participations.findTop20ByStatusAndPaymentDeadlineBeforeOrderByPaymentDeadlineAsc(
-            ParticipationStatus.PAYMENT_REQUIRED, now)) {
+                ParticipationStatus.PAYMENT_REQUIRED, now)) {
             try {
                 locks.execute("lock:event:" + candidate.getEvent().getId() + ":apply", Duration.ofSeconds(5), () -> {
                     transactions.executeWithoutResult(status -> expireOne(candidate.getId(), now));
@@ -83,7 +83,8 @@ public class WaitlistService {
     private void expireOne(Long participationId, LocalDateTime now) {
         Participation participation = participations.lock(participationId).orElse(null);
         if (participation == null || participation.getStatus() != ParticipationStatus.PAYMENT_REQUIRED
-            || participation.getPaymentDeadline() == null || participation.getPaymentDeadline().isAfter(now)) return;
+                || participation.getPaymentDeadline() == null || participation.getPaymentDeadline().isAfter(now))
+            return;
 
         var activeOrder = orders.findByActiveKey(participation.getUser().getId() + ":" + participation.getEvent().getId());
         if (activeOrder.isPresent() && !activeOrder.get().status.equals("READY")) return;
@@ -92,8 +93,8 @@ public class WaitlistService {
         Event event = events.lock(participation.getEvent().getId()).orElseThrow();
         participation.cancel(0);
         notifications.create(participation.getUser(), event.getTitle() + " 결제 시간 만료",
-            "10분 내 결제가 완료되지 않아 다음 대기자에게 자리가 넘어갔습니다.",
-            NotificationType.EVENT, "/mypage/applications");
+                "10분 내 결제가 완료되지 않아 다음 대기자에게 자리가 넘어갔습니다.",
+                NotificationType.EVENT, "/mypage/applications");
         publish(event.getId(), "PAYMENT_EXPIRED");
         promoteNext(event);
     }

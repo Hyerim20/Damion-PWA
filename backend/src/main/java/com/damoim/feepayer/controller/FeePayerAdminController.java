@@ -7,13 +7,17 @@ import com.damoim.feepayer.service.FeePayerService;
 import com.damoim.global.api.ApiResponse;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/fee-payers")
 public class FeePayerAdminController {
     private final FeePayerService service;
-    public FeePayerAdminController(FeePayerService service) { this.service = service; }
+
+    public FeePayerAdminController(FeePayerService service) {
+        this.service = service;
+    }
 
     @GetMapping
     public ApiResponse<List<AdminMemberResponse>> list() {

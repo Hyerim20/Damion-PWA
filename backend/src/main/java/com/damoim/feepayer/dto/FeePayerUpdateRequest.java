@@ -1,2 +1,4 @@
 package com.damoim.feepayer.dto;
-public record FeePayerUpdateRequest(boolean paid, boolean verified) {}
+
+public record FeePayerUpdateRequest(boolean paid, boolean verified) {
+}

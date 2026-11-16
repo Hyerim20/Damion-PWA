@@ -1,6 +1,7 @@
 package com.damoim.event.entity;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -42,7 +43,8 @@ public class Event {
     @Column(columnDefinition = "LONGTEXT")
     private String imageUrl;
 
-    protected Event() {}
+    protected Event() {
+    }
 
     public Event(String title, String summary, String location, LocalDateTime startAt, LocalDateTime endAt,
                  LocalDateTime applyStartAt, LocalDateTime applyEndAt, Integer paidPrice, Integer unpaidPrice,
@@ -70,7 +72,7 @@ public class Event {
                        Integer capacity, boolean requireFeePaid, EventStatus status, String badgeLabel, String imageUrl) {
         LocalDateTime now = LocalDateTime.now();
         boolean wasClosedByExpiredSchedule = this.status == EventStatus.CLOSED
-            && this.applyEndAt != null && now.isAfter(this.applyEndAt);
+                && this.applyEndAt != null && now.isAfter(this.applyEndAt);
         this.title = title;
         this.summary = summary;
         this.location = location;
@@ -83,7 +85,7 @@ public class Event {
         this.capacity = capacity;
         this.requireFeePaid = requireFeePaid;
         this.status = wasClosedByExpiredSchedule && status == EventStatus.CLOSED
-            ? EventStatus.OPEN : status;
+                ? EventStatus.OPEN : status;
         this.badgeLabel = badgeLabel;
         this.imageUrl = imageUrl;
         refreshLifecycle(now);
@@ -100,19 +102,63 @@ public class Event {
         return true;
     }
 
-    public Long getId() { return id; }
-    public String getTitle() { return title; }
-    public String getSummary() { return summary; }
-    public String getLocation() { return location; }
-    public LocalDateTime getStartAt() { return startAt; }
-    public LocalDateTime getEndAt() { return endAt; }
-    public LocalDateTime getApplyStartAt() { return applyStartAt; }
-    public LocalDateTime getApplyEndAt() { return applyEndAt; }
-    public Integer getPaidPrice() { return paidPrice; }
-    public Integer getUnpaidPrice() { return unpaidPrice; }
-    public Integer getCapacity() { return capacity; }
-    public boolean isRequireFeePaid() { return requireFeePaid; }
-    public EventStatus getStatus() { return status; }
-    public String getBadgeLabel() { return badgeLabel; }
-    public String getImageUrl() { return imageUrl; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getSummary() {
+        return summary;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public LocalDateTime getStartAt() {
+        return startAt;
+    }
+
+    public LocalDateTime getEndAt() {
+        return endAt;
+    }
+
+    public LocalDateTime getApplyStartAt() {
+        return applyStartAt;
+    }
+
+    public LocalDateTime getApplyEndAt() {
+        return applyEndAt;
+    }
+
+    public Integer getPaidPrice() {
+        return paidPrice;
+    }
+
+    public Integer getUnpaidPrice() {
+        return unpaidPrice;
+    }
+
+    public Integer getCapacity() {
+        return capacity;
+    }
+
+    public boolean isRequireFeePaid() {
+        return requireFeePaid;
+    }
+
+    public EventStatus getStatus() {
+        return status;
+    }
+
+    public String getBadgeLabel() {
+        return badgeLabel;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
 }

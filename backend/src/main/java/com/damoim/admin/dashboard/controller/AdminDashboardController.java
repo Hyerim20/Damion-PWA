@@ -12,10 +12,19 @@ import org.springframework.web.bind.annotation.*;
 public class AdminDashboardController {
     private final AdminDashboardService service;
     private final OperationsRecommendationService recommendations;
-    public AdminDashboardController(AdminDashboardService service, OperationsRecommendationService recommendations){this.service=service;this.recommendations=recommendations;}
-    @GetMapping public ApiResponse<DashboardResponse> get(){return ApiResponse.ok(service.get());}
+
+    public AdminDashboardController(AdminDashboardService service, OperationsRecommendationService recommendations) {
+        this.service = service;
+        this.recommendations = recommendations;
+    }
+
+    @GetMapping
+    public ApiResponse<DashboardResponse> get() {
+        return ApiResponse.ok(service.get());
+    }
+
     @PostMapping("/recommendations/{type}/{targetId}/notify")
-    public ApiResponse<OperationsRecommendationResponse> notify(@PathVariable String type,@PathVariable Long targetId){
-        return ApiResponse.ok(recommendations.send(type,targetId));
+    public ApiResponse<OperationsRecommendationResponse> notify(@PathVariable String type, @PathVariable Long targetId) {
+        return ApiResponse.ok(recommendations.send(type, targetId));
     }
 }

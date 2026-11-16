@@ -54,7 +54,7 @@ class SchoolIdentityControllerTest {
 
         var controller = new SchoolIdentityController(current, users, roster, auth);
         var error = assertThrows(IllegalStateException.class, () -> controller.complete(
-            new SchoolIdentityController.Identity("강혜림", "20260001", "010-9999-9999", "", "")
+                new SchoolIdentityController.Identity("강혜림", "20260001", "010-9999-9999", "", "")
         ));
 
         assertTrue(error.getMessage().contains("일치하지 않습니다"));

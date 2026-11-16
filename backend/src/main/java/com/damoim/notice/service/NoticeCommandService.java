@@ -13,6 +13,7 @@ import com.damoim.user.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+
 import java.time.LocalDateTime;
 
 @Service
@@ -33,9 +34,9 @@ public class NoticeCommandService {
     @Transactional
     public Notice create(NoticeUpsertRequest r) {
         Notice notice = repository.save(new Notice(r.title(), r.content(), LocalDateTime.now(), r.pinned(),
-            r.category() == null ? "공지" : r.category(), r.imageUrl()));
+                r.category() == null ? "공지" : r.category(), r.imageUrl()));
         userRepository.findAll().stream().filter(u -> u.getRole() == UserRole.STUDENT).forEach(u ->
-            notificationService.create(u, "새 공지사항이 등록되었습니다.", notice.getTitle(), NotificationType.NOTICE, "/notices/" + notice.getId()));
+                notificationService.create(u, "새 공지사항이 등록되었습니다.", notice.getTitle(), NotificationType.NOTICE, "/notices/" + notice.getId()));
         publish("CREATED", notice.getId());
         return notice;
     }

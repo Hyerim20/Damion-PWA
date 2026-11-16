@@ -1,12 +1,14 @@
 package com.damoim.notice.entity;
 
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "notices")
 public class Notice {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(nullable = false, length = 160)
     private String title;
@@ -22,7 +24,8 @@ public class Notice {
     @Column(columnDefinition = "LONGTEXT")
     private String imageUrl;
 
-    protected Notice() {}
+    protected Notice() {
+    }
 
     public Notice(String title, String content, LocalDateTime publishedAt, boolean pinned) {
         this.title = title;
@@ -49,11 +52,31 @@ public class Notice {
         this.imageUrl = imageUrl;
     }
 
-    public Long getId() { return id; }
-    public String getTitle() { return title; }
-    public String getContent() { return content; }
-    public LocalDateTime getPublishedAt() { return publishedAt; }
-    public boolean isPinned() { return pinned; }
-    public String getCategory() { return category == null ? "공지" : category; }
-    public String getImageUrl() { return imageUrl; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public LocalDateTime getPublishedAt() {
+        return publishedAt;
+    }
+
+    public boolean isPinned() {
+        return pinned;
+    }
+
+    public String getCategory() {
+        return category == null ? "공지" : category;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
 }

@@ -15,8 +15,8 @@ public class CorsConfig {
     public CorsConfigurationSource corsConfigurationSource(@org.springframework.beans.factory.annotation.Value("${damoim.public-base-url:http://localhost:8090}") String publicBase,
                                                            @org.springframework.beans.factory.annotation.Value("${damoim.quick-tunnel-enabled:false}") boolean quickTunnelEnabled) {
         CorsConfiguration configuration = new CorsConfiguration();
-        var origins=new ArrayList<>(List.of("http://localhost:*","http://127.0.0.1:*",publicBase));
-        if(quickTunnelEnabled)origins.add("https://*.trycloudflare.com");
+        var origins = new ArrayList<>(List.of("http://localhost:*", "http://127.0.0.1:*", publicBase));
+        if (quickTunnelEnabled) origins.add("https://*.trycloudflare.com");
         configuration.setAllowedOriginPatterns(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));

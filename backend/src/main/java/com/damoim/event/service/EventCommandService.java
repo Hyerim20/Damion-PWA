@@ -33,7 +33,7 @@ public class EventCommandService {
                                UserRepository userRepository, NotificationService notificationService,
                                ParticipationRepository participationRepository, FavoriteRepository favoriteRepository,
                                ApplicationEventPublisher eventPublisher, com.damoim.payment.PaymentOrderRepository orders) {
-        this.orders=orders;
+        this.orders = orders;
         this.repository = repository;
         this.calendarCommandService = calendarCommandService;
         this.userRepository = userRepository;
@@ -46,11 +46,11 @@ public class EventCommandService {
     @Transactional
     public Event create(EventUpsertRequest r) {
         Event event = repository.save(new Event(r.title(), r.summary(), r.location(), r.startAt(), r.endAt(),
-            r.applyStartAt(), r.applyEndAt(), r.paidPrice(), r.unpaidPrice(), r.capacity(),
-            r.requireFeePaid(), r.status(), r.badgeLabel(), r.imageUrl()));
+                r.applyStartAt(), r.applyEndAt(), r.paidPrice(), r.unpaidPrice(), r.capacity(),
+                r.requireFeePaid(), r.status(), r.badgeLabel(), r.imageUrl()));
         calendarCommandService.syncEvent(event);
         userRepository.findAll().stream().filter(u -> u.getRole() == UserRole.STUDENT).forEach(u ->
-            notificationService.create(u, "새 이벤트가 등록되었습니다.", event.getTitle(), NotificationType.EVENT, "/events/" + event.getId()));
+                notificationService.create(u, "새 이벤트가 등록되었습니다.", event.getTitle(), NotificationType.EVENT, "/events/" + event.getId()));
         publish("CREATED", event.getId());
         return event;
     }
@@ -58,10 +58,11 @@ public class EventCommandService {
     @Transactional
     public Event update(Long id, EventUpsertRequest r) {
         Event event = repository.lock(id).orElseThrow(() -> new IllegalArgumentException("이벤트를 찾을 수 없습니다."));
-        long occupied=participationRepository.countActiveByEvent(id,java.util.List.of(com.damoim.participation.entity.ParticipationStatus.APPLIED,com.damoim.participation.entity.ParticipationStatus.PAYMENT_REQUIRED,com.damoim.participation.entity.ParticipationStatus.PAID));
-        if(r.capacity()!=null&&r.capacity()<occupied)throw new IllegalStateException("확정 참가자와 결제 중인 자리보다 정원을 줄일 수 없습니다.");
+        long occupied = participationRepository.countActiveByEvent(id, java.util.List.of(com.damoim.participation.entity.ParticipationStatus.APPLIED, com.damoim.participation.entity.ParticipationStatus.PAYMENT_REQUIRED, com.damoim.participation.entity.ParticipationStatus.PAID));
+        if (r.capacity() != null && r.capacity() < occupied)
+            throw new IllegalStateException("확정 참가자와 결제 중인 자리보다 정원을 줄일 수 없습니다.");
         event.update(r.title(), r.summary(), r.location(), r.startAt(), r.endAt(), r.applyStartAt(), r.applyEndAt(),
-            r.paidPrice(), r.unpaidPrice(), r.capacity(), r.requireFeePaid(), r.status(), r.badgeLabel(), r.imageUrl());
+                r.paidPrice(), r.unpaidPrice(), r.capacity(), r.requireFeePaid(), r.status(), r.badgeLabel(), r.imageUrl());
         calendarCommandService.syncEvent(event);
         publish("UPDATED", event.getId());
         return event;
@@ -70,7 +71,7 @@ public class EventCommandService {
     @Transactional
     public void delete(Long id) {
         Event event = repository.lock(id).orElseThrow(() -> new IllegalArgumentException("이벤트를 찾을 수 없습니다."));
-        if (participationRepository.countByEventId(id) > 0 || orders.countByEventId(id)>0) {
+        if (participationRepository.countByEventId(id) > 0 || orders.countByEventId(id) > 0) {
             throw new IllegalStateException("신청 이력이 있는 이벤트는 삭제할 수 없습니다. 상태를 마감으로 변경해 주세요.");
         }
         calendarCommandService.removeGenerated(CalendarItemType.EVENT, id);
