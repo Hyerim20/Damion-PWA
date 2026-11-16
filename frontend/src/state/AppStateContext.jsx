@@ -134,9 +134,6 @@ function displayTime(iso) {
 function mapNotification(n) {
   return { ...n, time: displayTime(n.createdAt), server: true }
 }
-function mapAdminNotification(n) {
-  return { ...n, time: displayTime(n.createdAt), server: true }
-}
 function mapParticipation(p) {
   return {
     id: p.id,
@@ -160,7 +157,9 @@ export function AppStateProvider({ children }) {
   const publicSyncTimer = useRef(null)
   const publicSyncDomains = useRef(new Set())
   const adminSyncTimer = useRef(null)
-  const update = (fn) => setState((prev) => fn(prev))
+  const update = setState
+
+  // ── 세션 만료, 저장, 알림 구독 ──
   useEffect(() => {
     const expired = () => {
       const bot = freshBotState()
@@ -212,7 +211,7 @@ export function AppStateProvider({ children }) {
           ? {
               ...prev,
               adminNotifications: [
-                mapAdminNotification(n),
+                mapNotification(n),
                 ...prev.adminNotifications.filter((x) => x.id !== n.id),
               ],
             }
@@ -237,7 +236,7 @@ export function AppStateProvider({ children }) {
         .then((items) =>
           update((prev) =>
             admin
-              ? { ...prev, adminNotifications: items.map(mapAdminNotification) }
+              ? { ...prev, adminNotifications: items.map(mapNotification) }
               : { ...prev, notifications: items.map(mapNotification) },
           ),
         )
@@ -251,6 +250,7 @@ export function AppStateProvider({ children }) {
       window.removeEventListener('focus', onFocus)
     }
   }, [state.session.loggedIn, state.session.user?.id, state.session.user?.role])
+  // ── 서버 데이터 불러오기: 공개 데이터, 내 정보, 관리자 데이터 ──
   const mergeEvents = (server) =>
     server.map((e) =>
       normalizeEvent(
@@ -394,7 +394,7 @@ export function AppStateProvider({ children }) {
         favoriteIds: favs.map((f) => f.eventId),
         notifications: notes.map(mapNotification),
         adminNotifications:
-          user.role === 'ADMIN' ? notes.map(mapAdminNotification) : prev.adminNotifications,
+          user.role === 'ADMIN' ? notes.map(mapNotification) : prev.adminNotifications,
         conversations: [...bot.conversations, ...humanChats.map(mapServerConversation)],
         activeBotConversationId: bot.activeBotConversationId,
         authLoading: false,
@@ -569,6 +569,7 @@ export function AppStateProvider({ children }) {
     [],
   )
 
+  // ── 사용자 동작: 로그인, 찜, 신청·취소, 알림, 프로필 ──
   const login = async (credentials) => {
     const result = await authApi.login(credentials)
     await hydratePrivate(result.user)
@@ -683,6 +684,7 @@ export function AppStateProvider({ children }) {
     return user
   }
 
+  // ── 관리자 동작: 납부자 명단, 회원, 홍보, 관리자 알림 ──
   const uploadFeeMembers = async (file) => {
     const result = await adminServerApi.uploadFeeCsv(file)
     await refreshMe().catch(() => {})
@@ -722,10 +724,6 @@ export function AppStateProvider({ children }) {
     { id: `local-${nextId()}`, time: '방금 전', read: false, server: false, ...n },
     ...prev.notifications,
   ]
-  const adminNotify = (prev, n) => [
-    { id: `ad-${nextId()}`, time: '방금 전', read: false, ...n },
-    ...prev.adminNotifications,
-  ]
   const sendPromotionRecommendation = async (type, targetId) => {
     const saved = await adminServerApi.sendPromotion(type, targetId)
     update((prev) => ({
@@ -764,7 +762,7 @@ export function AppStateProvider({ children }) {
     }))
   }
 
-  // 서버 연동 2단계: 관리자 CRUD는 Spring Boot/MySQL을 단일 기준 데이터로 사용한다.
+  // ── 관리자 CRUD: 행사, 공지, 설문, 캘린더, 사용 내역 (항상 서버 저장 후 화면 반영) ──
   const eventPayload = (data) => ({
     title: data.title,
     summary: data.summary || data.description || data.title,
@@ -1011,25 +1009,8 @@ export function AppStateProvider({ children }) {
   }
   const updateAdminSettings = (data) =>
     update((prev) => ({ ...prev, adminProfile: { ...prev.adminProfile, ...data } }))
-  const replyInquiry = (id, text, { close = false } = {}) =>
-    update((prev) => ({
-      ...prev,
-      inquiries: prev.inquiries.map((x) =>
-        String(x.id) === String(id)
-          ? {
-              ...x,
-              status: close ? 'CLOSED' : 'IN_PROGRESS',
-              answer: text,
-              updatedAt: nowLabel(),
-              messages: [
-                ...(x.messages ?? []),
-                { id: nextId(), role: 'council', text, createdAt: nowLabel() },
-              ],
-            }
-          : x,
-      ),
-    }))
 
+  // ── AI 챗봇과 학생회 상담 ──
   const ensureBotConversation = () => {
     let id = state.activeBotConversationId
     if (id && state.conversations.some((c) => c.id === id)) return id
@@ -1176,47 +1157,8 @@ export function AppStateProvider({ children }) {
     }))
     return saved.id
   }
-  const sendHumanMessage = async (conversationId, text) => {
-    const q = text.trim()
-    if (!q) return
-    const saved = await chatApi.send(conversationId, q)
-    update((prev) => ({
-      ...prev,
-      conversations: prev.conversations.map((c) =>
-        String(c.id) === String(conversationId)
-          ? {
-              ...c,
-              status: 'WAITING',
-              updatedAt: saved.createdAt,
-              preview: saved.text,
-              messages: [...c.messages, saved],
-            }
-          : c,
-      ),
-    }))
-    return saved
-  }
-  const sendCouncilMessage = async (conversationId, text, { close = false } = {}) => {
-    const reply = text.trim()
-    if (!reply) return
-    const saved = await chatApi.adminSend(conversationId, reply, close)
-    update((prev) => ({
-      ...prev,
-      conversations: prev.conversations.map((c) =>
-        String(c.id) === String(conversationId)
-          ? {
-              ...c,
-              status: close ? 'CLOSED' : 'IN_PROGRESS',
-              updatedAt: saved.createdAt,
-              preview: saved.text,
-              messages: [...c.messages, saved],
-            }
-          : c,
-      ),
-    }))
-    return saved
-  }
 
+  // ── 화면에 내보내는 값 ──
   const adminStats = useMemo(() => {
     const ongoingEvents = state.events.filter(
       (e) => e.status === 'OPEN' || e.status === 'ALWAYS',
@@ -1285,12 +1227,9 @@ export function AppStateProvider({ children }) {
       addSpending,
       updateSpending,
       deleteSpending,
-      replyInquiry,
       updateProfile,
       sendBotMessage,
       escalateToHuman,
-      sendHumanMessage,
-      sendCouncilMessage,
       resetDemoState,
     }),
     [state, adminStats],
