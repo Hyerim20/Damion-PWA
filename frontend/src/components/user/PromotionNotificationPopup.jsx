@@ -43,6 +43,12 @@ export default function PromotionNotificationPopup(){
     rememberSeen(userId,promotion.map(n=>n.id));setActive(next);playChime()
   },[active,notifications,session.loggedIn,session.user?.role,userId])
 
+  useEffect(()=>{
+    if(!active)return
+    const timer=setTimeout(()=>setActive(null),6500)
+    return()=>clearTimeout(timer)
+  },[active?.id])
+
   if(!active)return null
   const open=async()=>{await markNotificationRead(active.id);const to=active.to||'/notifications';setActive(null);navigate(to)}
   const muteToday=()=>{localStorage.setItem(muteKey(userId),dayKey());setActive(null)}

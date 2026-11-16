@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BarChart3, Bell, CalendarDays, ClipboardList, FileText, Menu, Plus, ReceiptText, Settings, UsersRound, XCircle, MessageCircleQuestion, LayoutDashboard, ScrollText, CheckCheck, LogOut, X } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAppState } from '../../state/AppStateContext'
+import AdminAttentionPopup from './AdminAttentionPopup'
 import './AdminShell.css'
 
 const nav=[
@@ -39,11 +40,13 @@ export default function AdminShell({children,title}){
   const [quick,setQuick]=useState(false)
   const [alertsOpen,setAlertsOpen]=useState(false)
   const [menuOpen,setMenuOpen]=useState(false)
-  const {adminNotifications,markAdminNotificationRead,markAllAdminNotificationsRead,adminProfile,logout}=useAppState()
+  const {session,adminNotifications,markAdminNotificationRead,markAllAdminNotificationsRead,adminProfile,logout}=useAppState()
   const navg=useNavigate()
   const location=useLocation()
   const ref=useRef(null)
+  const knownUnreadRef=useRef(null)
   const unread=adminNotifications.filter(n=>!n.read)
+  const unreadKey=unread.map(n=>String(n.id)).join('|')
   const publicDatabaseAdmin=window.location.port==='8092'
 
   useEffect(()=>{
@@ -51,6 +54,20 @@ export default function AdminShell({children,title}){
     document.addEventListener('mousedown',fn)
     return()=>document.removeEventListener('mousedown',fn)
   },[])
+
+  useEffect(()=>{
+    const ids=new Set(unread.map(n=>String(n.id)))
+    if(knownUnreadRef.current===null){knownUnreadRef.current=ids;return}
+    const hasNew=unread.some(n=>n.type!=='INQUIRY'&&!knownUnreadRef.current.has(String(n.id)))
+    knownUnreadRef.current=ids
+    if(hasNew)setAlertsOpen(true)
+  },[unreadKey])
+
+  useEffect(()=>{
+    if(!alertsOpen)return
+    const timer=setTimeout(()=>setAlertsOpen(false),5500)
+    return()=>clearTimeout(timer)
+  },[alertsOpen,unreadKey])
 
   useEffect(()=>{setMenuOpen(false);setQuick(false)},[location.pathname])
 
@@ -82,7 +99,7 @@ export default function AdminShell({children,title}){
         <div ref={ref} className="admin-topbar-actions">
           <div className="admin-alert-wrap">
             <button className="admin-icon-btn" onClick={()=>setAlertsOpen(v=>!v)} aria-label="관리자 알림"><Bell size={20}/>{unread.length>0&&<i/>}</button>
-            {alertsOpen&&<div className="admin-alert-dropdown">
+            {alertsOpen&&<div className="admin-alert-dropdown" role="status" aria-live="polite">
               <div className="admin-alert-title"><strong>관리자 알림</strong><span>{unread.length}개 미확인</span></div>
               {unread.slice(0,5).map(a=><button key={a.id} onClick={()=>openAlert(a)}><i/><div><strong>{a.title}</strong><span>{a.body}</span><small>{a.time}</small></div></button>)}
               {unread.length===0&&<p>새 알림이 없습니다.</p>}
@@ -90,11 +107,13 @@ export default function AdminShell({children,title}){
             </div>}
           </div>
           <span className="admin-user"><b>{adminProfile?.name||'관리자'}</b><small>최고관리자</small></span>
-          <button className="admin-icon-btn" aria-label="로그아웃" onClick={async()=>{await logout();navg('/admin/login')}}><LogOut size={18}/></button>
+          <button className="admin-icon-btn" aria-label="로그아웃" onClick={async()=>{sessionStorage.removeItem(`damoim.admin-attention.seen.${session.user?.id}`);await logout();navg('/admin/login')}}><LogOut size={18}/></button>
         </div>
       </header>
       <main className="admin-content">{children}</main>
     </div>
+
+    <AdminAttentionPopup/>
 
     <nav className="admin-mobile-nav">
       <NavLink to="/admin"><LayoutDashboard/><span>대시보드</span></NavLink>

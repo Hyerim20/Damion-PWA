@@ -27,3 +27,5 @@
 @keyframes adminDrawerIn{from{transform:translateX(-18px);opacity:.6}to{transform:translateX(0);opacity:1}}
 @keyframes adminBackdropIn{from{opacity:0}to{opacity:1}}
 .admin-env-badge{display:inline-flex;align-items:center;padding:5px 8px;border-radius:999px;background:#eaf2ff;color:#1769e0;font-size:10px;font-weight:800;white-space:nowrap}
+
+.admin-alert-dropdown{animation:admin-alert-preview-in .2s ease-out}.admin-icon-btn:has(>i) svg{animation:admin-alert-bell-pulse .5s ease-out}@keyframes admin-alert-preview-in{from{opacity:0;transform:translateY(-7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes admin-alert-bell-pulse{0%,100%{transform:rotate(0)}30%{transform:rotate(-12deg)}60%{transform:rotate(10deg)}}

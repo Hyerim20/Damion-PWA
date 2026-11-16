@@ -49,6 +49,11 @@ public class ChatService {
             messages.save(new ChatMessage(c,ChatSenderType.USER,user.getId(),request.initialMessage().trim()));
             c.markWaiting();
         }
+        notifyAdmins(
+            "새 상담 문의가 접수되었습니다.",
+            user.getName()+"님이 학생회 상담을 요청했습니다.",
+            c.getId()
+        );
         publish("CONVERSATION_CREATED", c.getId());
         return detailed(c);
     }
@@ -91,6 +96,8 @@ public class ChatService {
         if(c.getStatus()==ChatConversationStatus.CLOSED)throw new IllegalStateException("종료된 상담입니다.");
         ChatMessage m=messages.save(new ChatMessage(c,ChatSenderType.USER,user.getId(),request.content().trim()));
         c.markWaiting();
+        String preview=request.content().trim().substring(0,Math.min(100,request.content().trim().length()));
+        notifyAdmins("새 상담 메시지가 도착했습니다.",user.getName()+" · "+preview,c.getId());
         publish("USER_MESSAGE", c.getId());
         return ChatMessageResponse.from(m, c.getUser().getId());
     }
@@ -134,6 +141,12 @@ public class ChatService {
     private void publish(String action, Long id){
         eventPublisher.publishEvent(AdminDataChangedEvent.of(SyncDomain.CHAT, action, id));
         eventPublisher.publishEvent(AdminDataChangedEvent.of(SyncDomain.DASHBOARD, action, id));
+    }
+
+    private void notifyAdmins(String title,String body,Long conversationId){
+        for(User admin:users.findByRole(UserRole.ADMIN)){
+            notifications.create(admin,title,body,NotificationType.INQUIRY,"/admin/inquiries");
+        }
     }
 
     private ChatConversation requireConversation(Long id){

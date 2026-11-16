@@ -12,7 +12,6 @@ import { adminServerApi } from '../api/adminServerApi'
 import { chatApi, mapServerConversation } from '../api/chatApi'
 import { surveyApi } from '../api/surveyApi'
 import { openNotificationStream } from '../api/notificationStream'
-import { connectChatSocket } from '../api/chatSocket'
 import { openPublicSyncStream } from '../api/publicSync'
 import { openAdminSyncStream } from '../api/adminSync'
 import { loadBotHistory, saveBotHistory } from '../utils/botHistory'
@@ -77,12 +76,6 @@ export function AppStateProvider({children}){
     window.addEventListener('focus',onFocus)
     return()=>{closeStream?.();clearInterval(poll);window.removeEventListener('focus',onFocus)}
   },[state.session.loggedIn,state.session.user?.id,state.session.user?.role])
-  useEffect(()=>{
-    if(!state.session.loggedIn||state.session.user?.role!=='ADMIN')return
-    const socket=connectChatSocket({onAdminActivity:m=>{if(m.role==='user')update(prev=>({...prev,adminNotifications:[{id:`ad-${nextId()}`,title:'새 상담 메시지가 도착했습니다.',body:m.text.slice(0,70),time:'방금 전',to:'/admin/inquiries',read:false},...prev.adminNotifications]}))},onError:()=>{}})
-    return()=>socket.close()
-  },[state.session.loggedIn,state.session.user?.id,state.session.user?.role])
-
   const mergeEvents=server=>server.map(e=>normalizeEvent(e,seedEvents.find(x=>x.title===e.title)))
   const isPublicEvent=e=>e?.status==='SCHEDULED'||e?.status==='OPEN'||e?.status==='ALWAYS'
   const sameMonth=(value,year,month)=>{if(!value)return false;const d=new Date(value);return d.getFullYear()===year&&d.getMonth()+1===month}
