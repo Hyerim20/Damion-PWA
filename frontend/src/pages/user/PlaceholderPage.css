@@ -1,1 +1,51 @@
-.placeholder{padding:40px 0 100px}.back{display:inline-flex;gap:6px;align-items:center;color:var(--blue-600);font-size:15px;font-weight:700}.placeholder section{background:white;border:1px solid var(--line);border-radius:var(--radius-lg);padding:48px;margin-top:18px;box-shadow:var(--shadow-card)}.placeholder section>span{color:var(--blue-600);font-weight:800;font-size:14px}.placeholder h1{font-size:38px;margin:8px 0}.placeholder p{color:var(--text-500)}.placeholder-box{margin-top:30px;padding:24px;background:#f7faff;border-radius:14px;color:var(--text-700);line-height:1.8;font-size:15px}@media(max-width:720px){.placeholder{padding-top:22px}.placeholder section{padding:28px 20px}.placeholder h1{font-size:29px}}
+.placeholder {
+  padding: 40px 0 100px;
+}
+.back {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--blue-600);
+  font-size: 15px;
+  font-weight: 700;
+}
+.placeholder section {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 48px;
+  margin-top: 18px;
+  box-shadow: var(--shadow-card);
+}
+.placeholder section > span {
+  color: var(--blue-600);
+  font-weight: 800;
+  font-size: 14px;
+}
+.placeholder h1 {
+  font-size: 38px;
+  margin: 8px 0;
+}
+.placeholder p {
+  color: var(--text-500);
+}
+.placeholder-box {
+  margin-top: 30px;
+  padding: 24px;
+  background: #f7faff;
+  border-radius: 14px;
+  color: var(--text-700);
+  line-height: 1.8;
+  font-size: 15px;
+}
+@media (max-width: 720px) {
+  .placeholder {
+    padding-top: 22px;
+  }
+  .placeholder section {
+    padding: 28px 20px;
+  }
+  .placeholder h1 {
+    font-size: 29px;
+  }
+}

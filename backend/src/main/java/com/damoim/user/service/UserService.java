@@ -19,7 +19,9 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public UserResponse me() { return UserResponse.from(currentUser.requireUser()); }
+    public UserResponse me() {
+        return UserResponse.from(currentUser.requireUser());
+    }
 
     @Transactional
     public UserResponse updateProfile(ProfileUpdateRequest request) {

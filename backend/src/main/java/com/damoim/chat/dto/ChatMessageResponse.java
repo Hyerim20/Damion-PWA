@@ -1,6 +1,7 @@
 package com.damoim.chat.dto;
 
 import com.damoim.chat.entity.ChatMessage;
+
 import java.time.LocalDateTime;
 
 /**

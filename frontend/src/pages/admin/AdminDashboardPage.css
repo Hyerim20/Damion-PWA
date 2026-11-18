@@ -1,1 +1,198 @@
-.admin-shell{min-height:100vh;background:#f4f6fa;display:grid;grid-template-columns:220px 1fr}.admin-shell>aside{background:linear-gradient(180deg,#031c43,#062b5e);color:white;padding:18px 14px}.admin-brand{display:flex;align-items:center;gap:10px;padding:0 5px 24px}.admin-brand img{width:38px;height:38px;border-radius:10px}.admin-brand strong,.admin-brand small{display:block}.admin-brand strong{font-size:18px}.admin-brand small{font-size:10px;color:#bdcce3;margin-top:3px}.admin-shell aside nav{display:grid;gap:7px}.admin-shell aside button{border:0;background:transparent;color:#dce8fa;border-radius:9px;padding:12px 14px;text-align:left;display:flex;align-items:center;gap:10px}.admin-shell aside button.active,.admin-shell aside button:hover{background:#174d91;color:white}.admin-shell>main{padding:24px}.admin-shell main>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.admin-shell h1{font-size:27px;margin:0}.admin-shell main>header div{display:flex;align-items:center;gap:7px;font-size:14px}.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.kpi-grid article{position:relative;min-height:130px;background:linear-gradient(145deg,#0b376e,#163f72);border-radius:14px;color:white;padding:20px;display:flex;gap:14px;box-shadow:var(--shadow-card)}.kpi-grid article>svg{color:#69a5ff}.kpi-grid article span{font-size:13px}.kpi-grid article strong{display:block;font-size:30px;margin-top:7px}.kpi-grid article small{font-size:14px;margin-left:2px}.kpi-grid article a{position:absolute;right:14px;top:14px;font-size:12px;color:#d6e7ff}.kpi-grid article.danger>svg{color:#ff7e7e}.admin-grid{margin-top:12px;display:grid;grid-template-columns:1.6fr .8fr .8fr;gap:12px}.chart-placeholder{height:210px;display:flex;align-items:end;gap:9%;padding:20px;background:linear-gradient(180deg,#fff,#f8fbff);border-radius:12px}.chart-placeholder i{width:6%;height:30%;background:var(--blue-500);border-radius:5px 5px 0 0}.chart-placeholder i:nth-child(2){height:42%}.chart-placeholder i:nth-child(3){height:50%}.chart-placeholder i:nth-child(4){height:62%}.chart-placeholder i:nth-child(5){height:70%}.chart-placeholder i:nth-child(6){height:78%}.chart-placeholder i:nth-child(7){height:88%}.admin-list{list-style:none;margin:0;padding:0}.admin-list li{padding:13px 0;border-top:1px solid #eef1f5;font-size:13px;display:flex;justify-content:space-between}.admin-list b{color:var(--blue-600);font-size:12px}@media(max-width:1000px){.admin-shell{grid-template-columns:1fr}.admin-shell>aside{display:none}.kpi-grid{grid-template-columns:1fr 1fr}.admin-grid{grid-template-columns:1fr}.admin-shell>main{padding:16px}}@media(max-width:600px){.kpi-grid{grid-template-columns:1fr 1fr}.kpi-grid article{min-height:110px;padding:14px}.kpi-grid article strong{font-size:24px}}
+.admin-shell {
+  min-height: 100vh;
+  background: #f4f6fa;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+}
+.admin-shell > aside {
+  background: linear-gradient(180deg, #031c43, #062b5e);
+  color: white;
+  padding: 18px 14px;
+}
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 5px 24px;
+}
+.admin-brand img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+.admin-brand strong,
+.admin-brand small {
+  display: block;
+}
+.admin-brand strong {
+  font-size: 18px;
+}
+.admin-brand small {
+  font-size: 10px;
+  color: #bdcce3;
+  margin-top: 3px;
+}
+.admin-shell aside nav {
+  display: grid;
+  gap: 7px;
+}
+.admin-shell aside button {
+  border: 0;
+  background: transparent;
+  color: #dce8fa;
+  border-radius: 9px;
+  padding: 12px 14px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-shell aside button.active,
+.admin-shell aside button:hover {
+  background: #174d91;
+  color: white;
+}
+.admin-shell > main {
+  padding: 24px;
+}
+.admin-shell main > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.admin-shell h1 {
+  font-size: 27px;
+  margin: 0;
+}
+.admin-shell main > header div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.kpi-grid article {
+  position: relative;
+  min-height: 130px;
+  background: linear-gradient(145deg, #0b376e, #163f72);
+  border-radius: 14px;
+  color: white;
+  padding: 20px;
+  display: flex;
+  gap: 14px;
+  box-shadow: var(--shadow-card);
+}
+.kpi-grid article > svg {
+  color: #69a5ff;
+}
+.kpi-grid article span {
+  font-size: 13px;
+}
+.kpi-grid article strong {
+  display: block;
+  font-size: 30px;
+  margin-top: 7px;
+}
+.kpi-grid article small {
+  font-size: 14px;
+  margin-left: 2px;
+}
+.kpi-grid article a {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  font-size: 12px;
+  color: #d6e7ff;
+}
+.kpi-grid article.danger > svg {
+  color: #ff7e7e;
+}
+.admin-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1.6fr 0.8fr 0.8fr;
+  gap: 12px;
+}
+.chart-placeholder {
+  height: 210px;
+  display: flex;
+  align-items: end;
+  gap: 9%;
+  padding: 20px;
+  background: linear-gradient(180deg, #fff, #f8fbff);
+  border-radius: 12px;
+}
+.chart-placeholder i {
+  width: 6%;
+  height: 30%;
+  background: var(--blue-500);
+  border-radius: 5px 5px 0 0;
+}
+.chart-placeholder i:nth-child(2) {
+  height: 42%;
+}
+.chart-placeholder i:nth-child(3) {
+  height: 50%;
+}
+.chart-placeholder i:nth-child(4) {
+  height: 62%;
+}
+.chart-placeholder i:nth-child(5) {
+  height: 70%;
+}
+.chart-placeholder i:nth-child(6) {
+  height: 78%;
+}
+.chart-placeholder i:nth-child(7) {
+  height: 88%;
+}
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.admin-list li {
+  padding: 13px 0;
+  border-top: 1px solid #eef1f5;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+}
+.admin-list b {
+  color: var(--blue-600);
+  font-size: 12px;
+}
+@media (max-width: 1000px) {
+  .admin-shell {
+    grid-template-columns: 1fr;
+  }
+  .admin-shell > aside {
+    display: none;
+  }
+  .kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-shell > main {
+    padding: 16px;
+  }
+}
+@media (max-width: 600px) {
+  .kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .kpi-grid article {
+    min-height: 110px;
+    padding: 14px;
+  }
+  .kpi-grid article strong {
+    font-size: 24px;
+  }
+}

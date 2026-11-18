@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 public class CurrentUser {
     private final UserRepository userRepository;
 
-    public CurrentUser(UserRepository userRepository) { this.userRepository = userRepository; }
+    public CurrentUser(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     public Long requireUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -24,6 +26,6 @@ public class CurrentUser {
 
     public User requireUser() {
         return userRepository.findById(requireUserId())
-            .orElseThrow(() -> new IllegalStateException("사용자 정보를 찾을 수 없습니다."));
+                .orElseThrow(() -> new IllegalStateException("사용자 정보를 찾을 수 없습니다."));
     }
 }

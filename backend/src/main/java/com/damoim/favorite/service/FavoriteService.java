@@ -19,20 +19,27 @@ public class FavoriteService {
     private final CurrentUser currentUser;
 
     public FavoriteService(FavoriteRepository favoriteRepository, EventRepository eventRepository, CurrentUser currentUser) {
-        this.favoriteRepository=favoriteRepository; this.eventRepository=eventRepository; this.currentUser=currentUser;
+        this.favoriteRepository = favoriteRepository;
+        this.eventRepository = eventRepository;
+        this.currentUser = currentUser;
     }
 
     @Transactional(readOnly = true)
-    public List<FavoriteResponse> mine(){return favoriteRepository.findByUserIdOrderByCreatedAtDesc(currentUser.requireUserId()).stream().map(FavoriteResponse::from).toList();}
+    public List<FavoriteResponse> mine() {
+        return favoriteRepository.findByUserIdOrderByCreatedAtDesc(currentUser.requireUserId()).stream().map(FavoriteResponse::from).toList();
+    }
 
     @Transactional
-    public boolean toggle(Long eventId){
-        Long userId=currentUser.requireUserId();
-        var existing=favoriteRepository.findByUserIdAndEventId(userId,eventId);
-        if(existing.isPresent()){favoriteRepository.delete(existing.get());return false;}
-        User user=currentUser.requireUser();
-        Event event=eventRepository.findById(eventId).orElseThrow(()->new IllegalArgumentException("이벤트를 찾을 수 없습니다."));
-        favoriteRepository.save(new Favorite(user,event));
+    public boolean toggle(Long eventId) {
+        Long userId = currentUser.requireUserId();
+        var existing = favoriteRepository.findByUserIdAndEventId(userId, eventId);
+        if (existing.isPresent()) {
+            favoriteRepository.delete(existing.get());
+            return false;
+        }
+        User user = currentUser.requireUser();
+        Event event = eventRepository.findById(eventId).orElseThrow(() -> new IllegalArgumentException("이벤트를 찾을 수 없습니다."));
+        favoriteRepository.save(new Favorite(user, event));
         return true;
     }
 }

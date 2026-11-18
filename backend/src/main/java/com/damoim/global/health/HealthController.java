@@ -14,9 +14,9 @@ public class HealthController {
     @GetMapping
     public ApiResponse<Map<String, Object>> health() {
         return ApiResponse.ok(Map.of(
-            "status", "UP",
-            "service", "damoim-backend",
-            "time", LocalDateTime.now().toString()
+                "status", "UP",
+                "service", "damoim-backend",
+                "time", LocalDateTime.now().toString()
         ));
     }
 }

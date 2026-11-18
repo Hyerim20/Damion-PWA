@@ -4,6 +4,7 @@ import com.damoim.calendar.dto.CalendarItemResponse;
 import com.damoim.calendar.service.CalendarQueryService;
 import com.damoim.global.api.ApiResponse;
 import org.springframework.web.bind.annotation.*;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,13 +19,13 @@ public class CalendarController {
 
     @GetMapping
     public ApiResponse<List<CalendarItemResponse>> getCalendar(
-        @RequestParam(required = false) Integer year,
-        @RequestParam(required = false) Integer month
+            @RequestParam(required = false) Integer year,
+            @RequestParam(required = false) Integer month
     ) {
         LocalDate now = LocalDate.now();
         return ApiResponse.ok(calendarQueryService.getMonth(
-            year == null ? now.getYear() : year,
-            month == null ? now.getMonthValue() : month
+                year == null ? now.getYear() : year,
+                month == null ? now.getMonthValue() : month
         ));
     }
 }

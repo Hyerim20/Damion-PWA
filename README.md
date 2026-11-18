@@ -1,77 +1,187 @@
-# DAMOIM Server Stage 3–5
+# 다모임 (DAMOIM)
 
-로컬/외부 데모 실행과 키 설정: [DEPLOYMENT_PREVIEW.md](DEPLOYMENT_PREVIEW.md).
+서울과학기술대학교 컴퓨터공학과 학생회를 위한 **행사 신청·결제·운영 플랫폼**입니다.
+학생은 행사를 신청하고 결제·환불·대기까지 한 곳에서 처리하고, 학생회는 신청률을 보고 홍보가 필요한 행사를 추천받습니다.
+PWA라서 휴대폰 홈 화면에 앱처럼 설치해 쓸 수 있습니다.
 
-결제 안정성, 트래픽 대응, Kafka 선택 구조와 발표 포인트: [CAPSTONE_ARCHITECTURE.md](CAPSTONE_ARCHITECTURE.md).
+![시스템 구성도](docs/presentation/damoim-architecture.png)
 
-Notion 제출용 프로젝트 정리: [NOTION_PROJECT_STATUS.md](NOTION_PROJECT_STATUS.md).
+## 기존 학과 사이트와 다른 점
 
-시스템 구성도: [docs/presentation/damoim-architecture.png](docs/presentation/damoim-architecture.png).
+| 구분 | 기존 학과 사이트 | 다모임 |
+| --- | --- | --- |
+| 행사 신청 | 신청서 제출 | 신청 기간·정원·상태를 서버가 자동 관리 |
+| 결제 | 계좌이체 등 외부 처리 | 토스페이먼츠 결제·환불 연동, 중복 결제 방지 |
+| 정원 초과 | 수동 관리 | 대기 순번 발급, 취소 시 다음 대기자 자동 승급 |
+| 참여율 관리 | 관리자가 직접 확인 | 신청률·마감일을 분석해 홍보가 필요한 행사 추천 |
+| 홍보 효과 | 측정 어려움 | 알림 전후 신청률 변화 기록 |
+| 학생 인증 | 일반 로그인 | 학교 이메일 인증 + 학생회비 납부자 명단(CSV) 대조 |
+| 문의 | 별도 연락 | AI 챗봇 + 학생회 실시간 상담 |
+| 장애 대응 | 일반 웹사이트 수준 | 트래픽이 몰리면 대기열로 입장 조절 |
 
-UX/UI 콘셉트 시안: [docs/design/damoim-concept.png](docs/design/damoim-concept.png).
+## 주요 기능
 
-이 버전은 Stage 2 관리자 CRUD를 기반으로 실시간 학생회 상담(WebSocket/STOMP), 사용자 실시간 알림(SSE), 설문 응답 MySQL 저장, Redis 이벤트 신청 분산락을 추가한 통합본입니다.
+**학생(사용자)**
+- 이메일·카카오 로그인, 학교 이메일 인증, 학생회비 납부 인증
+- 행사 목록·상세, 신청, 토스 결제, 취소·환불(예상 환불액 미리 보기), 대기 순번
+- 공지사항, 캘린더, 설문·투표, 학생회비 사용 내역, 찜, 알림
+- AI 챗봇 상담(규칙 + Gemini), 학생회 실시간 상담(채팅)
 
-자세한 변경사항은 `STAGE3_5_REALTIME_SERVER.md`, 다음 단계는 `NEXT_STAGE.md`를 확인하세요.
+**학생회(관리자)**
+- 대시보드, 행사·공지·설문 관리, 캘린더, 회원·납부자 명단 관리
+- 환불 처리, 학생회비 사용 내역 관리, 상담 응대
+- 운영 추천: 신청률이 낮은 행사 홍보 추천, 반복 홍보, 홍보 전후 신청률 기록
+- 서비스 운영 현황: 초당 요청 수, 응답 시간, 오류율, 대기 인원, 결제 확인 대기 건수
 
-# DAMOIM PWA — Server Stage 2
+## 기술 스택
 
-이번 버전은 `서버 연동 1단계 + DB 스키마 수정`을 기준으로 관리자 CRUD와 반응형 관리자 메뉴를 실제 동작하도록 확장한 버전이다.
+| 영역 | 사용 기술 |
+| --- | --- |
+| 프론트엔드 | React 18, React Router, Vite, PWA(vite-plugin-pwa), STOMP(WebSocket) |
+| 백엔드 | Java 21, Spring Boot 3.4 (Web, Security, JPA, Validation, WebSocket, Mail, OAuth2) |
+| 데이터 | MySQL 8.4, Redis 7.4 |
+| 외부 서비스 | 토스페이먼츠(테스트 결제), 카카오 로그인, Google Gemini API, SMTP 메일 |
+| 실행·배포 | Docker Compose, Nginx, ngrok/Cloudflare 터널(임시 공개 주소) |
+| 선택 기능 | Kafka (알림 비동기 처리) |
 
-상세 변경 내용은 `STAGE2_ADMIN_CRUD.md`를 확인한다.
+## 아키텍처
 
-## 실행
+```mermaid
+flowchart LR
+  U[브라우저 / PWA] --> N[Nginx]
+  N -->|/api, /ws| A[Spring Boot API]
+  A --> M[(MySQL)]
+  A --> R[(Redis)]
+  A --> T[토스페이먼츠]
+  A --> K[카카오 OAuth]
+  A --> G[Gemini API]
+  A --> O[(Outbox 테이블)]
+  O -. 선택 .-> Q[Kafka]
+```
 
-1. Docker
+- **Nginx**: 화면 파일(React 빌드 결과)을 보내 주고, `/api`와 `/ws` 요청은 백엔드로 넘깁니다.
+- **Spring Boot API**: 모든 규칙(정원, 결제 금액, 환불액, 권한)을 서버에서 판단합니다. 브라우저가 보낸 값은 믿지 않습니다.
+- **MySQL**: 회원, 행사, 신청, 결제 주문, 상담, 설문 등 모든 기록을 저장합니다.
+- **Redis**: 로그인 세션, 요청 속도 제한, 신청 대기열에 씁니다.
+- **실시간 통신**: 학생회 상담은 WebSocket(STOMP), 알림과 관리자 화면 갱신은 SSE를 씁니다.
 
-이전 버전의 `damoim-mysql`, `damoim-redis` 컨테이너가 이미 실행 중이라면 처음 한 번만 정리한다.
+### 폴더 구조
+
+```text
+Damoim-PWA/
+├── frontend/                 React 앱
+│   └── src/
+│       ├── api/              서버 API 호출 (http.js가 토큰·재시도 처리)
+│       ├── state/            AppStateContext.jsx: 화면 전체가 함께 쓰는 상태와 동작
+│       ├── pages/user/       학생 화면
+│       ├── pages/admin/      관리자 화면
+│       ├── components/       화면 조각 (헤더, 카드, 팝업 등)
+│       └── utils/            순수 계산 함수 (챗봇 규칙, 행사 상태 등) + *.test.js
+├── backend/                  Spring Boot 앱 (기능별 패키지)
+│   └── src/main/java/com/damoim/
+│       ├── auth/             로그인, JWT, 카카오, 이메일 인증
+│       ├── event/            행사
+│       ├── participation/    신청, 취소, 대기열 승급
+│       ├── payment/          토스 결제, 환불 규정(RefundPolicy)
+│       ├── chat/             학생회 실시간 상담
+│       ├── chatbot/          AI 챗봇 (Gemini)
+│       ├── automation/       운영 추천, 홍보 캠페인
+│       ├── traffic/          트래픽 감시, 입장 대기열
+│       ├── outbox/           알림 작업 기록 (Kafka 선택)
+│       ├── survey/ notice/ calendar/ spending/ feepayer/ favorite/ notification/ user/
+│       └── global/           공통 설정 (보안, 응답 형식, 예외 처리)
+├── deploy/                   공개용 Nginx 설정과 Dockerfile
+├── scripts/                  실행·시연·점검 스크립트
+├── docker-compose.yml        개발용 MySQL·Redis
+├── compose.preview.yml       로컬 전체 실행 (웹·백엔드·DB)
+├── compose.public.yml        임시 공개 주소용 실행 (사용자 8091, 관리자 8092)
+└── compose.kafka.yml         Kafka 추가 실행
+```
+
+각 백엔드 기능 폴더는 `controller`(요청 받기) → `service`(규칙 처리) → `repository`(DB 읽기·쓰기) → `entity`(DB 테이블) 순서로 나뉘고, 주고받는 데이터 모양은 `dto`에 있습니다.
+
+## 핵심 설계
+
+### 1. 정원과 대기열
+- 신청할 때 행사 행을 잠그고(비관적 잠금) 정원을 확인합니다. 동시에 몰려도 정원을 넘지 않습니다.
+- 정원이 차면 실패로 버리지 않고 신청 시각 순서로 대기 번호를 줍니다.
+- 신청자 한 명이 취소하면 첫 대기자 한 명만 승급합니다. 유료 행사는 10분 안에 결제해야 하고, 결제하지 않으면 자동 취소되어 다음 사람에게 넘어갑니다.
+
+### 2. 결제 무결성
+- 결제 금액은 서버가 행사 가격과 회비 납부 여부로 계산합니다.
+- 결제 성공 화면 주소는 증거로 쓰지 않습니다. 서버가 토스 승인 API를 직접 호출해 주문 번호·금액·결제 키가 모두 맞을 때만 결제 완료로 저장합니다.
+- 같은 결제를 두 번 승인하지 않도록 주문 키와 결제 키에 유일 제약을 둡니다.
+- 승인 응답을 못 받으면 `UNKNOWN`으로 두고, 스케줄러가 토스 조회 API로 다시 확인합니다.
+
+### 3. 환불 규정
+`payment/RefundPolicy.java` 한 곳에서 계산합니다. 행사 시작 **7일 전까지 100%, 1일 전까지 70%, 그 이후 0%**입니다. 챗봇의 예상 환불액도 같은 규칙을 씁니다.
+
+### 4. 트래픽 보호
+- 10초 단위로 요청 수, 응답 시간, 오류율을 보고 `NORMAL → BUSY → CRITICAL → RECOVERY` 모드를 자동으로 바꿉니다.
+- 바쁠 때는 초당 입장 인원을 줄이고 대기 화면을 보여 줍니다. Redis가 끊기면 정원 초과를 막기 위해 신청을 잠시 막습니다.
+
+### 5. 알림과 Kafka
+결제 확정은 MySQL 트랜잭션으로 끝냅니다. 알림 작업은 같은 트랜잭션에서 Outbox 테이블에 기록하고, 기본은 백엔드가 직접 처리합니다. Kafka를 켜면 Outbox를 Kafka로 보내 처리합니다. Kafka가 고장 나도 결제가 되돌려지지 않습니다.
+
+### 6. AI 챗봇 역할 분담
+| 담당 | 질문 | 이유 |
+| --- | --- | --- |
+| 규칙 (`frontend/src/utils/chatbotEngine.js`) | 내 결제 상태, 내 대기 순번, 내 신청 내역, 내가 신청한 행사의 환불 규정·예상 환불액 | 개인 정보는 외부 AI에 보내지 않고, 내 데이터로 정확히 계산 |
+| Gemini (`backend/.../chatbot/`) | 행사 일정·장소·참가비·마감·정원, 월별 행사, 환불 규정, 학생회실 위치, 그 밖의 자유 질문 | 서버가 DB의 모든 행사와 미리 계산한 월별 정리·행사 상태를 함께 보내고, 데이터에 없는 내용은 지어내지 않게 지시 |
+
+## 실행 방법
+
+필요한 것: Docker Desktop, Node.js 22. (백엔드는 Docker 안에서 빌드하므로 Java를 따로 설치하지 않아도 됩니다.)
+
+### 1. 환경 변수
+`.env.example`을 복사해 `.env.public`을 만들고 값을 채웁니다. **이 파일은 커밋하지 않습니다.**
+
+| 이름 | 용도 |
+| --- | --- |
+| `PREVIEW_DB_PASSWORD`, `PREVIEW_DB_ROOT_PASSWORD`, `PREVIEW_JWT_SECRET` | DB 비밀번호, 로그인 토큰 서명 키 (`openssl rand -hex 32`로 생성) |
+| `PUBLIC_ADMIN_EMAIL`, `PUBLIC_ADMIN_PASSWORD` | 서버가 시작할 때 만드는 관리자 계정 |
+| `TOSS_CLIENT_KEY`, `TOSS_SECRET_KEY` | 토스페이먼츠 테스트 키 |
+| `KAKAO_CLIENT_ID`, `KAKAO_CLIENT_SECRET` | 카카오 로그인 |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | AI 챗봇 (Google AI Studio 키) |
+| `MAIL_*` | 학교 이메일 인증 메일 발송 |
+| `NGROK_AUTHTOKEN`, `NGROK_DOMAIN` | 고정 공개 주소 (선택) |
+
+### 2. 빌드와 실행
 ```bash
-docker rm -f damoim-mysql damoim-redis 2>/dev/null || true
+# 이미지 만들기 (코드를 바꿀 때마다 다시 실행)
+docker build -t damoim-preview-web ./frontend
+docker build -t damoim-preview-backend ./backend
+docker build -t damoim-public-web -f deploy/PublicWeb.Dockerfile deploy
+
+# 실행
+docker compose -p damoim-public --env-file .env.public -f compose.public.yml up -d mysql redis backend web admin-web
 ```
 
-그 다음부터는 모든 다모임 버전이 같은 Compose project/volume 이름을 사용한다.
+| 화면 | 주소 |
+| --- | --- |
+| 사용자 | http://127.0.0.1:8091 |
+| 관리자 | http://127.0.0.1:8092 |
+| 서버 상태 | http://127.0.0.1:8092/api/health |
+
+- 멈추기: `docker compose -p damoim-public -f compose.public.yml stop`
+- **`down -v`는 DB 데이터를 지우므로 쓰지 않습니다.**
+- 고정 공개 주소로 열기: `scripts/start-fixed-public.sh` (ngrok 값 필요)
+- PWA라서 브라우저가 예전 화면을 저장해 둘 수 있습니다. 화면이 안 바뀌면 탭을 닫고 `Cmd+Shift+R`로 새로고침합니다.
+
+### 3. 테스트
 ```bash
-docker compose up -d
+cd frontend && npm test          # 프론트 단위 테스트
+cd frontend && npm run build     # 프론트 빌드 확인
+cd backend && docker run --rm -v "$PWD":/workspace -w /workspace gradle:8.14.3-jdk21 gradle test   # 백엔드 테스트
 ```
 
-`docker compose down -v`는 개발 DB 데이터를 지우므로 사용하지 않는다.
+### 코드 정렬
+프론트는 Prettier를 씁니다. 커밋 전에 `cd frontend && npm run format`을 실행합니다.
 
-2. IntelliJ에서 `backend/src/main/java/com/damoim/DamoimApplication.java` 실행
-
-3. Backend 확인
-```text
-http://localhost:8080/api/health
-```
-
-4. Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-5. 접속
-```text
-사용자: http://localhost:5173
-관리자: http://localhost:5173/admin/login
-```
-
-## 개발 계정
-
-사용자
-```text
-damoim@seoultech.ac.kr
-damoim1234
-```
-
-관리자
-```text
-admin@seoultech.ac.kr
-admin1234
-```
-
-## 반응형 관리자 메뉴 테스트
-브라우저 폭을 900px 이하로 줄이면 상단 왼쪽 햄버거 메뉴가 나타난다. 클릭하면 전체 관리자 메뉴 Drawer가 열린다.
-
-## Stage 5 관리자↔사용자 전체 핵심 데이터 동기화
-이번 버전의 핵심 연동 범위와 테스트 시나리오는 `STAGE5_FULL_SYNC.md`, `FULL_SYNC_MATRIX.md`를 확인하세요.
+## 시연 순서 (발표용)
+1. 학생 화면에서 행사 신청 → 토스 테스트 결제 → 신청·결제 내역 확인
+2. 정원이 찬 행사에 두 계정이 대기 1·2번으로 신청 → 기존 신청 취소 → 한 명만 승급되는지 확인
+3. 챗봇: "11월 행사 뭐 있어?", "환불 규정 알려줘" → 신청한 행사 중에서 고르기 → 예상 환불액 확인
+4. 학생회 상담: 학생이 문의 → 관리자 화면에서 답변 → 학생 화면에 바로 표시
+5. 관리자 운영 추천에서 신청률이 낮은 행사 홍보 → 학생 화면 홍보 팝업 → 홍보 전후 신청률 확인
+6. `node scripts/demo-traffic.mjs`로 요청을 몰아 보내고 운영 현황이 `NORMAL → BUSY → RECOVERY → NORMAL`로 바뀌는 모습 확인

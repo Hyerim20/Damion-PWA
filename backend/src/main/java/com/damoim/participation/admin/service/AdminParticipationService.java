@@ -35,37 +35,37 @@ public class AdminParticipationService {
 
     public List<AdminParticipationResponse> all(Long eventId) {
         List<com.damoim.participation.entity.Participation> rows = repository.findAll().stream()
-            .filter(p -> eventId == null || p.getEvent().getId().equals(eventId))
-            .sorted(Comparator.comparing(com.damoim.participation.entity.Participation::getAppliedAt).reversed())
-            .toList();
+                .filter(p -> eventId == null || p.getEvent().getId().equals(eventId))
+                .sorted(Comparator.comparing(com.damoim.participation.entity.Participation::getAppliedAt).reversed())
+                .toList();
         Map<Long, Integer> positions = new HashMap<>();
         Map<Long, Integer> nextPosition = new HashMap<>();
         rows.stream().filter(p -> p.getStatus() == ParticipationStatus.WAITING)
-            .sorted(Comparator.comparing((com.damoim.participation.entity.Participation p) -> p.getEvent().getId())
-                .thenComparing(com.damoim.participation.entity.Participation::getAppliedAt))
-            .forEachOrdered(p -> positions.put(p.getId(), nextPosition.merge(p.getEvent().getId(), 1, Integer::sum)));
+                .sorted(Comparator.comparing((com.damoim.participation.entity.Participation p) -> p.getEvent().getId())
+                        .thenComparing(com.damoim.participation.entity.Participation::getAppliedAt))
+                .forEachOrdered(p -> positions.put(p.getId(), nextPosition.merge(p.getEvent().getId(), 1, Integer::sum)));
         return rows.stream().map(p -> AdminParticipationResponse.from(p, positions.get(p.getId()))).toList();
     }
 
     public List<AdminParticipationResponse> cancellations() {
         return repository.findAll().stream()
-            .filter(p -> p.getStatus() == ParticipationStatus.CANCELLED || p.getStatus() == ParticipationStatus.REFUNDED)
-            .sorted(Comparator.comparing(com.damoim.participation.entity.Participation::getCancelledAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
-            .map(AdminParticipationResponse::from)
-            .toList();
+                .filter(p -> p.getStatus() == ParticipationStatus.CANCELLED || p.getStatus() == ParticipationStatus.REFUNDED)
+                .sorted(Comparator.comparing(com.damoim.participation.entity.Participation::getCancelledAt, Comparator.nullsLast(Comparator.naturalOrder())).reversed())
+                .map(AdminParticipationResponse::from)
+                .toList();
     }
 
     @Transactional
     public AdminParticipationResponse allowReapply(Long participationId) {
         var participation = repository.lock(participationId)
-            .orElseThrow(() -> new IllegalArgumentException("신청 내역을 찾을 수 없습니다."));
+                .orElseThrow(() -> new IllegalArgumentException("신청 내역을 찾을 수 없습니다."));
         if (participation.isReapplyAllowed()) return AdminParticipationResponse.from(participation);
         participation.allowReapply();
-        orders.findByActiveKey(participation.getUser().getId()+":"+participation.getEvent().getId())
-            .ifPresent(order -> order.releaseForReapply());
-        notifications.create(participation.getUser(), participation.getEvent().getTitle()+" 재신청 허용",
-            "관리자가 재신청을 허용했습니다. 이벤트 상세에서 다시 신청해 주세요.",
-            NotificationType.EVENT, "/events/"+participation.getEvent().getId());
+        orders.findByActiveKey(participation.getUser().getId() + ":" + participation.getEvent().getId())
+                .ifPresent(order -> order.releaseForReapply());
+        notifications.create(participation.getUser(), participation.getEvent().getTitle() + " 재신청 허용",
+                "관리자가 재신청을 허용했습니다. 이벤트 상세에서 다시 신청해 주세요.",
+                NotificationType.EVENT, "/events/" + participation.getEvent().getId());
         events.publishEvent(AdminDataChangedEvent.of(SyncDomain.PARTICIPATION, "REAPPLY_ALLOWED", participation.getEvent().getId()));
         return AdminParticipationResponse.from(participation);
     }

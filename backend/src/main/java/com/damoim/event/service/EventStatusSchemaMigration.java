@@ -9,7 +9,9 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Converts the legacy MySQL ENUM without changing any existing status values. */
+/**
+ * Converts the legacy MySQL ENUM without changing any existing status values.
+ */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class EventStatusSchemaMigration implements ApplicationRunner {
@@ -22,9 +24,9 @@ public class EventStatusSchemaMigration implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         List<String> types = jdbc.queryForList("""
-            select column_type from information_schema.columns
-            where table_schema=database() and table_name='events' and column_name='status'
-            """, String.class);
+                select column_type from information_schema.columns
+                where table_schema=database() and table_name='events' and column_name='status'
+                """, String.class);
         if (!types.isEmpty() && types.getFirst().toLowerCase().startsWith("enum(")) {
             jdbc.execute("alter table events modify column status varchar(20) not null");
         }

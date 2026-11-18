@@ -2,4 +2,5 @@ package com.damoim.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-public record ReissueRequest(@NotBlank String refreshToken) {}
+public record ReissueRequest(@NotBlank String refreshToken) {
+}

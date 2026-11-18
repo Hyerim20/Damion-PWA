@@ -14,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ParticipationWaitlistTest {
     private final User user = new User("student@seoultech.ac.kr", "encoded", "학생", "20260001", "010-0000-0000",
-        "컴퓨터공학과", "1", UserRole.STUDENT, true, true);
+            "컴퓨터공학과", "1", UserRole.STUDENT, true, true);
     private final Event event = new Event("캡스톤 행사", "설명", "체육관", LocalDateTime.now().plusDays(20),
-        LocalDateTime.now().plusDays(20).plusHours(2), LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(10),
-        10000, 20000, 1, false, EventStatus.OPEN, "모집중", "/assets/home/logo.png");
+            LocalDateTime.now().plusDays(20).plusHours(2), LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(10),
+            10000, 20000, 1, false, EventStatus.OPEN, "모집중", "/assets/home/logo.png");
 
     @Test
     void paidWaiterGetsOneTenMinutePaymentOffer() {

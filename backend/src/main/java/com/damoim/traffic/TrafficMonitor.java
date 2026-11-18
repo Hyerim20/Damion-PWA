@@ -32,9 +32,13 @@ public class TrafficMonitor {
         if (status >= 500) errors.incrementAndGet();
     }
 
-    public void reject() { rejected.incrementAndGet(); }
+    public void reject() {
+        rejected.incrementAndGet();
+    }
 
-    public String mode() { return demoMode == null ? automaticMode : demoMode; }
+    public String mode() {
+        return demoMode == null ? automaticMode : demoMode;
+    }
 
     public int batch() {
         return switch (mode()) {
@@ -85,14 +89,14 @@ public class TrafficMonitor {
 
     public Map<String, Object> snapshot() {
         return Map.of(
-            "mode", mode(),
-            "automaticMode", automaticMode,
-            "demoForced", demoMode != null,
-            "requestsPerSecond", rps,
-            "averageMs", average,
-            "errorRate", errorRate,
-            "rejected", rejected.get(),
-            "admissionsPerSecond", batch()
+                "mode", mode(),
+                "automaticMode", automaticMode,
+                "demoForced", demoMode != null,
+                "requestsPerSecond", rps,
+                "averageMs", average,
+                "errorRate", errorRate,
+                "rejected", rejected.get(),
+                "admissionsPerSecond", batch()
         );
     }
 }

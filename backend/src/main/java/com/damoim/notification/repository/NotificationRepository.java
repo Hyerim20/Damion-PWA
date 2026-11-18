@@ -10,8 +10,11 @@ import java.util.List;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
     List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
+
     List<Notification> findTop5ByUserIdAndReadFlagFalseOrderByCreatedAtDesc(Long userId);
+
     long countByUserIdAndReadFlagFalse(Long userId);
+
     @Modifying
     @Query("update Notification n set n.readFlag = true where n.user.id = :userId")
     int markAllRead(@Param("userId") Long userId);

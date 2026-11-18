@@ -11,7 +11,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/admin/calendar")
 public class AdminCalendarController {
     private final CalendarCommandService service;
-    public AdminCalendarController(CalendarCommandService service) { this.service = service; }
+
+    public AdminCalendarController(CalendarCommandService service) {
+        this.service = service;
+    }
 
     @PostMapping
     public ApiResponse<CalendarItemResponse> create(@Valid @RequestBody CalendarUpsertRequest r) {

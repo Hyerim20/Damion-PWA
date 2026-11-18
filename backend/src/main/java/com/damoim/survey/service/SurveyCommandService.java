@@ -58,7 +58,7 @@ public class SurveyCommandService {
         Survey survey = repository.save(new Survey(r.title(), r.subtitle(), r.startAt(), r.endAt(), r.status() == null ? "OPEN" : r.status(), 0, json(r)));
         calendarCommandService.syncSurvey(survey);
         userRepository.findAll().stream().filter(u -> u.getRole() == UserRole.STUDENT).forEach(u ->
-            notificationService.create(u, "새 설문이 시작되었습니다.", survey.getTitle(), NotificationType.SURVEY, "/surveys/" + survey.getId()));
+                notificationService.create(u, "새 설문이 시작되었습니다.", survey.getTitle(), NotificationType.SURVEY, "/surveys/" + survey.getId()));
         publish("CREATED", survey.getId());
         return survey;
     }

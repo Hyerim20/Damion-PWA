@@ -1,0 +1,11 @@
+services:
+  tunnel:
+    image: ngrok/ngrok:latest
+    command:
+      - http
+      - http://web:80
+      - --url
+      - https://${NGROK_DOMAIN:?NGROK_DOMAIN is required}
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?NGROK_AUTHTOKEN is required}
+

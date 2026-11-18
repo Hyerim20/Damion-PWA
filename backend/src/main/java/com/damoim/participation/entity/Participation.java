@@ -3,12 +3,14 @@ package com.damoim.participation.entity;
 import com.damoim.event.entity.Event;
 import com.damoim.user.entity.User;
 import jakarta.persistence.*;
+
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "participations", uniqueConstraints = @UniqueConstraint(name = "uk_participation_user_event", columnNames = {"user_id", "event_id"}))
 public class Participation {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -37,10 +39,15 @@ public class Participation {
     @Column(nullable = false)
     private boolean reapplyAllowed = false;
 
-    protected Participation() {}
+    protected Participation() {
+    }
 
     public Participation(User user, Event event, ParticipationStatus status, int amount) {
-        this.user = user; this.event = event; this.status = status; this.amount = amount; this.appliedAt = LocalDateTime.now();
+        this.user = user;
+        this.event = event;
+        this.status = status;
+        this.amount = amount;
+        this.appliedAt = LocalDateTime.now();
         if (status == ParticipationStatus.PAYMENT_REQUIRED) this.paymentDeadline = this.appliedAt.plusMinutes(10);
     }
 
@@ -90,15 +97,47 @@ public class Participation {
         this.paymentDeadline = null;
     }
 
-    public Long getId() { return id; }
-    public User getUser() { return user; }
-    public Event getEvent() { return event; }
-    public ParticipationStatus getStatus() { return status; }
-    public int getAmount() { return amount; }
-    public LocalDateTime getAppliedAt() { return appliedAt; }
-    public LocalDateTime getCancelledAt() { return cancelledAt; }
-    public Integer getRefundAmount() { return refundAmount; }
-    public LocalDateTime getPromotedAt() { return promotedAt; }
-    public LocalDateTime getPaymentDeadline() { return paymentDeadline; }
-    public boolean isReapplyAllowed() { return reapplyAllowed; }
+    public Long getId() {
+        return id;
+    }
+
+    public User getUser() {
+        return user;
+    }
+
+    public Event getEvent() {
+        return event;
+    }
+
+    public ParticipationStatus getStatus() {
+        return status;
+    }
+
+    public int getAmount() {
+        return amount;
+    }
+
+    public LocalDateTime getAppliedAt() {
+        return appliedAt;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public Integer getRefundAmount() {
+        return refundAmount;
+    }
+
+    public LocalDateTime getPromotedAt() {
+        return promotedAt;
+    }
+
+    public LocalDateTime getPaymentDeadline() {
+        return paymentDeadline;
+    }
+
+    public boolean isReapplyAllowed() {
+        return reapplyAllowed;
+    }
 }

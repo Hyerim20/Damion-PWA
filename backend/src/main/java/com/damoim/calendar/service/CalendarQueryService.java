@@ -4,6 +4,7 @@ import com.damoim.calendar.dto.CalendarItemResponse;
 import com.damoim.calendar.repository.CalendarItemRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -20,6 +21,6 @@ public class CalendarQueryService {
         LocalDate first = LocalDate.of(year, month, 1);
         LocalDate lastExclusive = first.plusMonths(1);
         return repository.findByStartsAtBetweenOrderByStartsAtAsc(first.atStartOfDay(), lastExclusive.atStartOfDay())
-            .stream().map(CalendarItemResponse::from).toList();
+                .stream().map(CalendarItemResponse::from).toList();
     }
 }
