@@ -4,7 +4,7 @@
 학생은 행사를 신청하고 결제·환불·대기까지 한 곳에서 처리하고, 학생회는 신청률을 보고 홍보가 필요한 행사를 추천받습니다.
 PWA라서 휴대폰 홈 화면에 앱처럼 설치해 쓸 수 있습니다.
 
-- **서비스 주소**: https://antennae-armory-glider.ngrok-free.dev (Oracle Cloud 무료 서버에서 상시 운영)
+- **서비스 주소**: https://168-107-60-122.sslip.io (Oracle Cloud 무료 서버에서 상시 운영)
 - 학생 화면은 누구나 접속할 수 있고, 관리자 화면(`/admin`)은 평소에는 막혀 있으며 심사 기간에만 엽니다.
 
 ![시스템 구성도](docs/presentation/damoim-architecture.png)
@@ -44,7 +44,7 @@ PWA라서 휴대폰 홈 화면에 앱처럼 설치해 쓸 수 있습니다.
 | 백엔드 | Java 21, Spring Boot 3.4 (Web, Security, JPA, Validation, WebSocket, Mail, OAuth2) |
 | 데이터 | MySQL 8.4, Redis 7.4 |
 | 외부 서비스 | 토스페이먼츠(테스트 결제), 카카오 로그인, Google Gemini API, SMTP 메일 |
-| 실행·배포 | Oracle Cloud(Always Free, Ubuntu 24.04), Docker Compose, Nginx, ngrok 고정 주소 |
+| 실행·배포 | Oracle Cloud(Always Free, Ubuntu 24.04), Docker Compose, Nginx, Caddy(자동 HTTPS, Let's Encrypt) |
 | 선택 기능 | Kafka (알림 비동기 처리) |
 
 ## 아키텍처
@@ -72,7 +72,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  S[학생 휴대폰] -->|HTTPS| G[ngrok 고정 주소]
+  S[학생 휴대폰] -->|HTTPS| G[Caddy · 자동 HTTPS]
   P[관리자 PC] -->|HTTPS| G
   subgraph VM[Oracle Cloud 무료 서버 · Docker Compose]
     G --> N[Nginx]
@@ -211,6 +211,7 @@ damoim/
 ├── nginx/admin-open.conf, admin-closed.conf
 ├── compose.yml                     ← deploy/oracle/compose.yml
 ├── compose.override.yml            ← deploy/oracle/compose.oracle.yml
+├── caddy/Caddyfile                 ← deploy/oracle/caddy/Caddyfile (서버 주소에 맞게 수정)
 ├── admin-access.sh                 ← deploy/oracle/admin-access.sh
 └── .env                            ← deploy/oracle/.env.example을 채워서 SCP로 전송 (Git에 올리지 않음)
 ```
@@ -234,7 +235,8 @@ bash ~/damoim/admin-access.sh close   # 평소: 공개 주소의 /admin 차단
 # 닫혀 있을 때 운영자는 SSH 터널로 접속: ssh -L 8093:127.0.0.1:8080 ubuntu@<서버 IP> → http://localhost:8093/admin
 ```
 
-- 같은 ngrok 고정 주소를 두 곳에서 동시에 열 수 없습니다. 서버 터널을 쓰는 동안 개발 PC에서 `start-fixed-public.sh`를 실행하지 않습니다.
+- 공개 주소는 `<서버 IP를 -로 이은 값>.sslip.io`입니다. 별도 도메인 없이 서버 IP로 Let's Encrypt 인증서를 받으며, Oracle 방화벽(Security List)과 VM의 iptables에서 80·443 포트를 열어야 합니다.
+- 카카오 로그인은 카카오 개발자 콘솔에 `<공개 주소>/api/auth/kakao/callback`을 Redirect URI로 등록해야 합니다.
 - `down -v`는 DB 데이터를 지우므로 쓰지 않습니다.
 
 ### 4. 테스트
