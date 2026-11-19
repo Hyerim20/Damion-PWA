@@ -5,7 +5,7 @@
 PWA라서 휴대폰 홈 화면에 앱처럼 설치해 쓸 수 있습니다.
 
 - **서비스 주소**: https://antennae-armory-glider.ngrok-free.dev (Oracle Cloud 무료 서버에서 상시 운영)
-- 학생 화면은 누구나 접속할 수 있고, 관리자 화면(`/admin`)은 평소에는 막혀 있으며 심사 기간에만 추가 비밀번호를 걸어 엽니다.
+- 학생 화면은 누구나 접속할 수 있고, 관리자 화면(`/admin`)은 평소에는 막혀 있으며 심사 기간에만 엽니다.
 
 ![시스템 구성도](docs/presentation/damoim-architecture.png)
 
@@ -73,7 +73,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   S[학생 휴대폰] -->|HTTPS| G[ngrok 고정 주소]
-  P[관리자 PC] -->|HTTPS + 추가 비밀번호| G
+  P[관리자 PC] -->|HTTPS| G
   subgraph VM[Oracle Cloud 무료 서버 · Docker Compose]
     G --> N[Nginx]
     N -->|화면 파일| F[React PWA 빌드]
@@ -85,7 +85,7 @@ flowchart LR
 ```
 
 - 서버는 메모리 1GB짜리 무료 VM이라 **서버에서 빌드하지 않고**, 미리 빌드한 jar와 화면 파일만 올려 실행합니다. 스왑 4GB와 메모리 절약 설정(JVM `-Xmx384m`, MySQL 버퍼 축소)을 씁니다.
-- **관리자 경로 보호는 두 겹**입니다. Nginx가 공개 주소의 `/admin`을 평소에는 403으로 막고(심사 기간에만 Basic Auth로 개방), 그 뒤에서 Spring Security가 ADMIN 권한을 다시 검사합니다.
+- **관리자 경로 보호는 두 겹**입니다. Nginx가 공개 주소의 `/admin`을 평소에는 403으로 막고(심사 기간에만 개방), 관리자 API는 Spring Security가 ADMIN 권한으로 검사합니다.
 - 관리자 화면을 상시 공개하지 않는 이유: 회원 개인정보 조회·환불 권한이 있어 탈취 시 피해가 크고, 공개 주소의 `/admin`은 자동 비밀번호 대입 공격 대상이 되기 때문입니다.
 
 ### 폴더 구조
@@ -209,7 +209,6 @@ damoim/
 ├── frontend/dist/                  ← frontend/dist
 ├── nginx/default.conf              ← deploy/oracle/nginx/admin-closed.conf
 ├── nginx/admin-open.conf, admin-closed.conf
-├── nginx/.htpasswd                 ← 심사용 Basic Auth (openssl passwd -apr1 로 생성, Git에 올리지 않음)
 ├── compose.yml                     ← deploy/oracle/compose.yml
 ├── compose.override.yml            ← deploy/oracle/compose.oracle.yml
 ├── admin-access.sh                 ← deploy/oracle/admin-access.sh
@@ -230,7 +229,7 @@ curl http://127.0.0.1:8080/api/health              # 200이면 성공
 
 **④ 관리자 화면 열기·닫기**
 ```bash
-bash ~/damoim/admin-access.sh open    # 심사 기간: /admin을 Basic Auth 뒤에서 공개
+bash ~/damoim/admin-access.sh open    # 심사 기간: 공개 주소에서 /admin 허용
 bash ~/damoim/admin-access.sh close   # 평소: 공개 주소의 /admin 차단
 # 닫혀 있을 때 운영자는 SSH 터널로 접속: ssh -L 8093:127.0.0.1:8080 ubuntu@<서버 IP> → http://localhost:8093/admin
 ```

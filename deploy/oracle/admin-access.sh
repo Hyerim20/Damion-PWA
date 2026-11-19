@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 사용법: bash admin-access.sh open   (심사 기간: /admin 을 추가 비밀번호 뒤에서 공개)
+# 사용법: bash admin-access.sh open   (심사 기간: 공개 주소에서 /admin 허용)
 #        bash admin-access.sh close  (평소: 공개 주소에서 /admin 차단)
 set -euo pipefail
 cd "$(dirname "$0")"

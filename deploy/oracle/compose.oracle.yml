@@ -8,8 +8,6 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul -Xms128m -Xmx384m -XX:MaxMetaspaceSize=192m -XX:+UseSerialGC -Xss512k
   web:
-    volumes:
-      - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
     ports: !override
       - "127.0.0.1:8080:80"
   tunnel:
