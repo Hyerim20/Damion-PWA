@@ -46,3 +46,19 @@ img {
     width: min(calc(100% - 22px), var(--container));
   }
 }
+
+/* 휴대폰 화면 확대 방지
+   - 두 번 탭 확대를 막고, 가로 회전 시 글자 크기가 저절로 커지지 않게 한다.
+   - iOS는 글자 크기가 16px보다 작은 입력칸을 누르면 자동으로 확대하므로 모바일에서는 16px로 맞춘다. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+@media (max-width: 768px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

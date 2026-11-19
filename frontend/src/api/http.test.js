@@ -6,12 +6,16 @@ const source = (await fs.readFile(new URL('./http.js', import.meta.url), 'utf8')
   "'/api'",
 )
 async function setup() {
-  const data = new Map()
-  globalThis.localStorage = {
-    getItem: (k) => data.get(k),
-    setItem: (k, v) => data.set(k, v),
-    removeItem: (k) => data.delete(k),
+  const storage = () => {
+    const data = new Map()
+    return {
+      getItem: (k) => data.get(k),
+      setItem: (k, v) => data.set(k, v),
+      removeItem: (k) => data.delete(k),
+    }
   }
+  globalThis.localStorage = storage()
+  globalThis.sessionStorage = storage()
   globalThis.window = new EventTarget()
   return import(
     'data:text/javascript;base64,' + Buffer.from(source + '\n//' + Math.random()).toString('base64')

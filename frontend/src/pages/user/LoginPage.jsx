@@ -39,8 +39,8 @@ export default function LoginPage() {
     setLoading(true)
     setError('')
     try {
-      await login({ email: normalizedEmail, password })
-      navigate(safeReturn, { replace: true })
+      const user = await login({ email: normalizedEmail, password })
+      navigate(user?.role === 'ADMIN' ? '/admin' : safeReturn, { replace: true })
     } catch (loginError) {
       setError(loginError.message)
     } finally {
