@@ -62,3 +62,6 @@ coverage/
 
 # Local handoff/package copies
 _handoff/
+
+# Nginx Basic Auth (심사용 관리자 비밀번호)
+.htpasswd

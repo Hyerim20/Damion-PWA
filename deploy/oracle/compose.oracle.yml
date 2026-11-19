@@ -1,0 +1,21 @@
+# Oracle 1GB 서버용: 메모리 절약 + ngrok 공개 + 관리자 외부 차단(nginx 설정)
+services:
+  mysql:
+    command: ["--innodb-buffer-pool-size=96M", "--performance-schema=OFF", "--max-connections=40", "--innodb-log-buffer-size=8M"]
+  redis:
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  backend:
+    environment:
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul -Xms128m -Xmx384m -XX:MaxMetaspaceSize=192m -XX:+UseSerialGC -Xss512k
+  web:
+    volumes:
+      - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+    ports: !override
+      - "127.0.0.1:8080:80"
+  tunnel:
+    image: ngrok/ngrok:latest
+    command: ["http", "http://web:80", "--url", "https://${NGROK_DOMAIN:?NGROK_DOMAIN required}"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?NGROK_AUTHTOKEN required}
+    depends_on: [web]
+    restart: unless-stopped
