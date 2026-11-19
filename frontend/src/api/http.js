@@ -2,16 +2,25 @@ export const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api'
 const ACCESS_KEY = 'damoim.access-token'
 const REFRESH_KEY = 'damoim.refresh-token'
 
+// 로그인은 탭(앱)을 닫으면 끝나도록 sessionStorage에 둔다. 같은 탭에서 토스·카카오로 다녀오는 동안은 유지된다.
+// 예전 버전이 localStorage에 남긴 토큰은 지워서 자동 로그인이 되지 않게 한다.
+try {
+  localStorage.removeItem(ACCESS_KEY)
+  localStorage.removeItem(REFRESH_KEY)
+} catch {
+  /* 저장소를 쓸 수 없는 환경 */
+}
+
 export const tokenStore = {
-  access: () => localStorage.getItem(ACCESS_KEY),
-  refresh: () => localStorage.getItem(REFRESH_KEY),
+  access: () => sessionStorage.getItem(ACCESS_KEY),
+  refresh: () => sessionStorage.getItem(REFRESH_KEY),
   set: ({ accessToken, refreshToken }) => {
-    if (accessToken) localStorage.setItem(ACCESS_KEY, accessToken)
-    if (refreshToken) localStorage.setItem(REFRESH_KEY, refreshToken)
+    if (accessToken) sessionStorage.setItem(ACCESS_KEY, accessToken)
+    if (refreshToken) sessionStorage.setItem(REFRESH_KEY, refreshToken)
   },
   clear: () => {
-    localStorage.removeItem(ACCESS_KEY)
-    localStorage.removeItem(REFRESH_KEY)
+    sessionStorage.removeItem(ACCESS_KEY)
+    sessionStorage.removeItem(REFRESH_KEY)
   },
 }
 

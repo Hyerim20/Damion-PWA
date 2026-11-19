@@ -1,0 +1,28 @@
+# Oracle 1GB 서버용: 메모리 절약 + Caddy 자동 HTTPS 공개 + 관리자 경로 제어(nginx 설정)
+services:
+  mysql:
+    command: ["--innodb-buffer-pool-size=96M", "--performance-schema=OFF", "--max-connections=40", "--innodb-log-buffer-size=8M"]
+  redis:
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+  backend:
+    environment:
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul -Xms128m -Xmx384m -XX:MaxMetaspaceSize=192m -XX:+UseSerialGC -Xss512k
+  web:
+    ports: !override
+      - "127.0.0.1:8080:80"
+  # 자동 HTTPS: Let's Encrypt 인증서를 받아 web(Nginx)으로 전달 (ngrok 안내 페이지 없음)
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

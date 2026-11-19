@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import './HeroArea.css'
 
 const slides = [
@@ -46,10 +46,24 @@ export default function HeroArea() {
   const [index, setIndex] = useState(0)
   const slide = slides[index]
   const move = (delta) => setIndex((v) => (v + delta + slides.length) % slides.length)
+  // 모바일은 화살표가 숨겨지므로 좌우로 밀어서 넘긴다 (세로 스크롤과 구분하려고 가로 이동이 더 클 때만)
+  const touchStart = useRef(null)
+  const onTouchStart = (e) => {
+    const t = e.touches[0]
+    touchStart.current = { x: t.clientX, y: t.clientY }
+  }
+  const onTouchEnd = (e) => {
+    if (!touchStart.current) return
+    const t = e.changedTouches[0]
+    const dx = t.clientX - touchStart.current.x
+    const dy = t.clientY - touchStart.current.y
+    touchStart.current = null
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1)
+  }
 
   return (
     <div className="hero-grid">
-      <section className="hero-main">
+      <section className="hero-main" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         <button
           className="hero-arrow hero-arrow--left"
           onClick={() => move(-1)}

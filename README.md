@@ -4,6 +4,9 @@
 학생은 행사를 신청하고 결제·환불·대기까지 한 곳에서 처리하고, 학생회는 신청률을 보고 홍보가 필요한 행사를 추천받습니다.
 PWA라서 휴대폰 홈 화면에 앱처럼 설치해 쓸 수 있습니다.
 
+- **서비스 주소**: https://168-107-60-122.sslip.io (Oracle Cloud 무료 서버에서 상시 운영)
+- 학생 화면은 누구나 접속할 수 있고, 관리자 화면(`/admin`)은 평소에는 막혀 있으며 심사 기간에만 엽니다.
+
 ![시스템 구성도](docs/presentation/damoim-architecture.png)
 
 ## 기존 학과 사이트와 다른 점
@@ -41,7 +44,7 @@ PWA라서 휴대폰 홈 화면에 앱처럼 설치해 쓸 수 있습니다.
 | 백엔드 | Java 21, Spring Boot 3.4 (Web, Security, JPA, Validation, WebSocket, Mail, OAuth2) |
 | 데이터 | MySQL 8.4, Redis 7.4 |
 | 외부 서비스 | 토스페이먼츠(테스트 결제), 카카오 로그인, Google Gemini API, SMTP 메일 |
-| 실행·배포 | Docker Compose, Nginx, ngrok/Cloudflare 터널(임시 공개 주소) |
+| 실행·배포 | Oracle Cloud(Always Free, Ubuntu 24.04), Docker Compose, Nginx, Caddy(자동 HTTPS, Let's Encrypt) |
 | 선택 기능 | Kafka (알림 비동기 처리) |
 
 ## 아키텍처
@@ -64,6 +67,26 @@ flowchart LR
 - **MySQL**: 회원, 행사, 신청, 결제 주문, 상담, 설문 등 모든 기록을 저장합니다.
 - **Redis**: 로그인 세션, 요청 속도 제한, 신청 대기열에 씁니다.
 - **실시간 통신**: 학생회 상담은 WebSocket(STOMP), 알림과 관리자 화면 갱신은 SSE를 씁니다.
+
+### 배포 구성 (Oracle Cloud)
+
+```mermaid
+flowchart LR
+  S[학생 휴대폰] -->|HTTPS| G[Caddy · 자동 HTTPS]
+  P[관리자 PC] -->|HTTPS| G
+  subgraph VM[Oracle Cloud 무료 서버 · Docker Compose]
+    G --> N[Nginx]
+    N -->|화면 파일| F[React PWA 빌드]
+    N -->|/api, /ws| A[Spring Boot]
+    A --> M[(MySQL 8.4)]
+    A --> R[(Redis 7.4)]
+  end
+  A --> X[토스 · 카카오 · Gemini · SMTP]
+```
+
+- 서버는 메모리 1GB짜리 무료 VM이라 **서버에서 빌드하지 않고**, 미리 빌드한 jar와 화면 파일만 올려 실행합니다. 스왑 4GB와 메모리 절약 설정(JVM `-Xmx384m`, MySQL 버퍼 축소)을 씁니다.
+- **관리자 경로 보호는 두 겹**입니다. Nginx가 공개 주소의 `/admin`을 평소에는 403으로 막고(심사 기간에만 개방), 관리자 API는 Spring Security가 ADMIN 권한으로 검사합니다.
+- 관리자 화면을 상시 공개하지 않는 이유: 회원 개인정보 조회·환불 권한이 있어 탈취 시 피해가 크고, 공개 주소의 `/admin`은 자동 비밀번호 대입 공격 대상이 되기 때문입니다.
 
 ### 폴더 구조
 
@@ -91,6 +114,7 @@ Damoim-PWA/
 │       ├── survey/ notice/ calendar/ spending/ feepayer/ favorite/ notification/ user/
 │       └── global/           공통 설정 (보안, 응답 형식, 예외 처리)
 ├── deploy/                   공개용 Nginx 설정과 Dockerfile
+│   └── oracle/               Oracle 서버 배포 설정 (compose, 메모리 절약, 관리자 열기·닫기)
 ├── scripts/                  실행·시연·점검 스크립트
 ├── docker-compose.yml        개발용 MySQL·Redis
 ├── compose.preview.yml       로컬 전체 실행 (웹·백엔드·DB)
@@ -168,7 +192,54 @@ docker compose -p damoim-public --env-file .env.public -f compose.public.yml up 
 - 고정 공개 주소로 열기: `scripts/start-fixed-public.sh` (ngrok 값 필요)
 - PWA라서 브라우저가 예전 화면을 저장해 둘 수 있습니다. 화면이 안 바뀌면 탭을 닫고 `Cmd+Shift+R`로 새로고침합니다.
 
-### 3. 테스트
+### 3. Oracle Cloud 배포
+
+1GB 무료 VM에서는 Gradle·npm 빌드가 메모리 부족으로 실패하므로, **빌드는 개발 PC에서 하고 결과물만 서버로 보냅니다.**
+
+**① 개발 PC에서 빌드**
+```bash
+cd backend && docker run --rm -v "$PWD":/workspace -v damoim-gradle-cache:/home/gradle/.gradle -w /workspace gradle:8.14.3-jdk21 gradle --no-daemon bootJar
+cd ../frontend && VITE_API_BASE_URL=/api npm run build
+```
+
+**② 서버에 올릴 폴더 구성** (`~/damoim`)
+```text
+damoim/
+├── backend/damoim-backend.jar      ← backend/build/libs/damoim-backend.jar
+├── frontend/dist/                  ← frontend/dist
+├── nginx/default.conf              ← deploy/oracle/nginx/admin-closed.conf
+├── nginx/admin-open.conf, admin-closed.conf
+├── compose.yml                     ← deploy/oracle/compose.yml
+├── compose.override.yml            ← deploy/oracle/compose.oracle.yml
+├── caddy/Caddyfile                 ← deploy/oracle/caddy/Caddyfile (서버 주소에 맞게 수정)
+├── admin-access.sh                 ← deploy/oracle/admin-access.sh
+└── .env                            ← deploy/oracle/.env.example을 채워서 SCP로 전송 (Git에 올리지 않음)
+```
+
+**③ 서버에서 실행**
+```bash
+# 최초 1회: Docker 설치, 스왑 4GB 추가
+curl -fsSL https://get.docker.com | sudo sh
+sudo fallocate -l 4G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+
+cd ~/damoim
+chmod 600 .env && chmod -R a+rX frontend nginx
+sudo docker compose --env-file .env up -d          # 서버가 뜨는 데 약 2분
+curl http://127.0.0.1:8080/api/health              # 200이면 성공
+```
+
+**④ 관리자 화면 열기·닫기**
+```bash
+bash ~/damoim/admin-access.sh open    # 심사 기간: 공개 주소에서 /admin 허용
+bash ~/damoim/admin-access.sh close   # 평소: 공개 주소의 /admin 차단
+# 닫혀 있을 때 운영자는 SSH 터널로 접속: ssh -L 8093:127.0.0.1:8080 ubuntu@<서버 IP> → http://localhost:8093/admin
+```
+
+- 공개 주소는 `<서버 IP를 -로 이은 값>.sslip.io`입니다. 별도 도메인 없이 서버 IP로 Let's Encrypt 인증서를 받으며, Oracle 방화벽(Security List)과 VM의 iptables에서 80·443 포트를 열어야 합니다.
+- 카카오 로그인은 카카오 개발자 콘솔에 `<공개 주소>/api/auth/kakao/callback`을 Redirect URI로 등록해야 합니다.
+- `down -v`는 DB 데이터를 지우므로 쓰지 않습니다.
+
+### 4. 테스트
 ```bash
 cd frontend && npm test          # 프론트 단위 테스트
 cd frontend && npm run build     # 프론트 빌드 확인

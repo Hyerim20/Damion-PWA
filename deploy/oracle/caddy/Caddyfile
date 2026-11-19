@@ -1,0 +1,5 @@
+# <서버IP를 -로 이은 값>.sslip.io 는 별도 도메인 없이 서버 IP로 HTTPS 인증서를 받기 위한 주소
+168-107-60-122.sslip.io {
+	encode gzip
+	reverse_proxy web:80
+}
