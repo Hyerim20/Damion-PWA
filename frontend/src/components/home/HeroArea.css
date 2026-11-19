@@ -309,6 +309,9 @@
   .hero-dots {
     bottom: 9px;
   }
+  .hero-main {
+    touch-action: pan-y; /* 세로 스크롤은 그대로, 가로 밀기는 배너 넘기기에 사용 */
+  }
   .hero-cta {
     padding: 8px 12px;
     font-size: 12px;
