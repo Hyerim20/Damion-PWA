@@ -194,7 +194,7 @@ docker compose -p damoim-public --env-file .env.public -f compose.public.yml up 
 
 ### 3. Oracle Cloud 배포
 
-1GB 무료 VM에서는 Gradle·npm 빌드가 메모리 부족으로 실패하므로, **빌드는 개발 PC에서 하고 결과물만 서버로 보냅니다.**
+Gradle·npm 빌드가 메모리 부족으로 실패하므로, **빌드는 개발 PC에서 하고 결과물만 서버로 보냅니다.**
 
 **① 개발 PC에서 빌드**
 ```bash
